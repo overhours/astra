@@ -73,7 +73,8 @@ try{
  await page.click('.ghost')
  await page.waitForFunction(()=>scrollY===0)
  await page.click('.intro .primary')
- await page.waitForSelector('#start',{timeout:35000})
+ // The game menu renders before its embedded WebGL bundle has bound the controls.
+ await page.waitForFunction(()=>typeof document.querySelector('button#start')?.onclick==='function',null,{timeout:35000})
  await page.click('#start')
  await page.waitForSelector('#hud')
  assert.deepEqual(errors,[])
