@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {pi,sheet,box,rod,tube,mesh,polygon,clamp,mix} from './geometry.js'
-import {range,blend,smoothPath} from './sculpt.js'
+import {pi,sheet,rod,tube,mesh,polygon} from './geometry.js'
+import {range,smoothPath} from './sculpt.js'
 import {recess} from './panels.js'
 
 export function crest(g,m,at,size=1,metal=m.chrome){

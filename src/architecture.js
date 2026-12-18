@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {basic,paint,canvasMap,randomSeed,box,rod,pack,mesh,batch,transform,pi} from './geometry.js'
+import {basic,paint,canvasMap,randomSeed,box,rod,pack,mesh,batch,transform} from './geometry.js'
 import {env,envSource} from './weather.js'
 import {skyCode,skyline} from './sky.js'
 import {onBridge,coastline,bend,local} from './route.js'

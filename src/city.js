@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,randomSeed,paint,basic,box,pack,rod,mesh,sheet,batch,pi,transform,clamp,glowTexture} from './geometry.js'
+import {canvasMap,randomSeed,paint,basic,box,pack,rod,mesh,sheet,batch,pi,transform,glowTexture} from './geometry.js'
 import {bendObject,bridges,circuit,onBridge,inTunnel,local,districts,coastline} from './route.js'
 import {boulevard} from './boulevard.js'
 import {landmarks} from './landmarks.js'

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mix,clamp,pi,tube,mesh,box,rod,polygon,sheet} from './geometry.js'
+import {clamp,pi,tube,mesh,box,rod,polygon,sheet} from './geometry.js'
 import {range,smoothPath} from './sculpt.js'
 import {recess} from './panels.js'
 import {crest} from './nose.js'

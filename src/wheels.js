@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {paint,basic,mesh,sheet,box,rod,pack,pi,canvasMap,randomSeed,mix} from './geometry.js'
+import {paint,mesh,sheet,box,rod,pack,pi,canvasMap,randomSeed} from './geometry.js'
 
 const treadMap=canvasMap(1024,512,(c,w,h)=>{
  const r=randomSeed(717)

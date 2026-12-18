@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {pi,sheet,box,rod,tube,mesh,polygon,clamp,mix} from './geometry.js'
-import {range,blend,smoothPath} from './sculpt.js'
+import {pi,sheet,box,rod,tube,polygon,clamp,mix} from './geometry.js'
+import {range,smoothPath} from './sculpt.js'
 
 // A recessed opening with successive bevels and a dark inner return.
 // The perimeter is defined in panel coordinates, then projected onto the

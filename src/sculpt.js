@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {sheet,mesh,pi,mix,clamp,rod,tube,box,polygon} from './geometry.js'
+import {sheet,pi,mix,clamp,tube,box} from './geometry.js'
 import {fleet} from './catalogue.js'
 
 // Stations are measured from the centreline, using a common coordinate
