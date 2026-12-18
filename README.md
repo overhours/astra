@@ -73,4 +73,6 @@ Browser tests save local screenshots under `.test/`. The scenery test loads an i
 
 GitHub Pages serves `docs/` from main. The site uses relative paths so the project URL works under `/astra/`. Copy the released `index.html` to `docs/play/index.html` when updating the playable version. The Windows link follows the latest GitHub release.
 
+The build-bay section on the homepage runs the game's own car builder. After changing the car code, run `npm run build:site` to refresh `docs/assembly.js`.
+
 Run `node test/site.mjs` for local checks or `node test/site.mjs https://overhours.github.io/astra/` for the live site. Run `node test/capture.mjs` with Chrome and FFmpeg to refresh media from the matching game source. It captures the game renderer with a fixed frame clock, tracking views for the homepage, and gameplay cameras for the mode previews. Pass one or more shot names to refresh only those assets.
