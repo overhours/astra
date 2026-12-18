@@ -46,6 +46,12 @@ Press **U** or click the coin counter on the main menu or in the garage to open 
 
 Use **← / →** to preview a car and **↑ / ↓** to compare parts. Gold prices are within your budget. The figures below the parts show what changes with the next level. Sprint times, stopping distances and full-tank boost times use the same driving simulation as the race, on an empty road.
 
+## Race a friend
+
+Choose **Race a friend** on the main menu. One player picks 3, 5 or 10 km and creates a race code; the other types that code and joins. After a 3-second countdown you race side by side in real time: you see each other's cars and can bump each other. Traffic is lighter than in Endless Highway, and both players get exactly the same traffic. Crashing costs you time: the car is back on the road after about two seconds and passes through traffic briefly. The first to cross the finish line wins, and either player can ask for a rematch.
+
+Online races need the small relay in `server/`. See [server/README.md](server/README.md) to put it on Cloudflare's free plan.
+
 ## Settings
 
 The gear icon opens the settings: graphics quality, time of day (golden hour, high noon, blue hour or midnight), weather (clear, after rain or rain), camera, camera shake, motion blur, audio and volume. Try **Performance** on slower GPUs. The game pauses when its window loses focus. The browser stores your best score, settings and car builds locally when storage is available.

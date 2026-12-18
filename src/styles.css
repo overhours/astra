@@ -430,3 +430,27 @@ output{color:#ff7b8b;margin-left:.5em}
 }
 main:has(#overlay:not([hidden])) #hud #points{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#points.pop{animation:none;opacity:1}}
+/* Race a friend */
+#raceLength,#botLevel{display:flex;gap:.5em}
+#modal :is(#raceLength,#botLevel) button{min-width:0;padding:.55em 1.1em;font-size:.9em}
+#raceLength button::before,#botLevel button::before{background:#090a17d9;border-color:#ffffff59}
+#raceLength button[aria-pressed=true],#botLevel button[aria-pressed=true]{color:#181323}
+#raceLength button[aria-pressed=true]::before,#botLevel button[aria-pressed=true]::before{background:white;border-color:white;box-shadow:inset 0 -3px var(--red)}
+#modal :is(#hostRace,#botRace){width:100%;margin:1em 0 .4em}
+.orFriend{display:block;margin-top:1.2em;padding-top:1em;border-top:1px solid #fff3;letter-spacing:.2em;font-weight:800;text-transform:uppercase;color:#ff7b8b}
+#modal .joinRow{border:0;gap:.8em}
+#joinCode{flex:1;min-width:0;background:#201b30;color:#fff;border:1px solid #fff7;font:800 italic 1.3em Barlow;letter-spacing:.28em;text-transform:uppercase;text-align:center;padding:.42em}
+#joinCode::placeholder{letter-spacing:.08em;font-size:.72em;color:#ffffff70}
+#joinCode:focus{outline:2px solid var(--red)}
+#raceCode{display:flex;flex-direction:column;align-items:center;gap:.4em;padding:.6em 0 .2em}
+#raceCode small{letter-spacing:.3em;font-weight:800;color:#ff7b8b}
+#codeText{font:800 italic 4.2em/1 Barlow;letter-spacing:.16em;user-select:all;text-shadow:0 0 26px #ff253f55}
+#raceResult{padding:.2em 0}
+.placeRow{display:flex;align-items:baseline;justify-content:center;gap:.7em;padding-bottom:.6em;border-bottom:1px solid #fff3}
+#place{font:800 italic 4.4em/1 Barlow;letter-spacing:-.02em}
+#place.won{color:#ffdc80;text-shadow:0 0 28px #ffb83170}
+#placeNote{letter-spacing:.08em;text-transform:uppercase;color:#eceafb}
+#raceTimes{list-style:none;margin:.4em 0 0;padding:0}
+#raceTimes li{display:flex;justify-content:space-between;padding:.55em .5em;border-bottom:1px solid #fff2;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+#raceTimes li.me{color:#fff;font-weight:700}
+#raceTimes li:last-child{border:0}

@@ -66,6 +66,7 @@
 <div class="actions">
 <button class="primary" id="start"><span>Start Race</span><svg viewBox="0 0 26 22"><path d="m2 2 9 9-9 9m11-18 9 9-9 9" stroke-width="4"/></svg></button>
 <button id="garageOpen"><svg viewBox="0 0 30 22"><path d="M2 15q0-4 4-5l4-5h10l5 5q3 1 3 5v3H2zM7 18a2.5 2.5 0 1 0 5 0m6 0a2.5 2.5 0 1 0 5 0M10 10h13"/></svg> Garage</button>
+<button id="versusOpen"><svg viewBox="0 0 28 22"><path d="M2 19 8 3m6 16V3m12 16L20 3M5 11h18"/></svg> 1v1 Race</button>
 <button id="controls"><svg viewBox="0 0 28 22"><rect x="1" y="3" width="26" height="17" rx="2"/><path d="M5 8h2m3 0h2m3 0h2m3 0h2M5 12h2m3 0h2m3 0h2m3 0h2M9 16h10"/></svg> Controls</button>
 </div>
 <div id="ride"><i></i><div><small>Your car</small><b id="rideName"></b></div><span id="rideSpec"></span></div>
@@ -151,6 +152,19 @@
   </ul>
   <button id="payout"><i class="token" aria-hidden="true"></i><b id="banked"></b><span id="bankTotal"></span><strong>Upgrade shop ›</strong></button>
   <div class="stats"><div><b id="peak"></b>Top speed</div><div><b id="time"></b>Survived</div><div><b id="combo"></b>Best combo</div></div>
+ </div>
+ <div id="versusPanel">
+  <div id="versusSetup">
+   <p><span>Distance</span><span id="raceLength" role="group" aria-label="Race distance"><button data-length="3000">3 km</button><button data-length="5000">5 km</button><button data-length="10000">10 km</button></span></p>
+   <p><span>Bot</span><span id="botLevel" role="group" aria-label="Bot difficulty"><button data-bot="easy">Easy</button><button data-bot="normal">Normal</button><button data-bot="hard">Hard</button></span></p>
+   <button class="primary" id="botRace">Race the bot</button>
+   <small class="orFriend">Or race a friend online</small>
+   <button id="hostRace">Create race code</button>
+   <p class="joinRow"><input id="joinCode" type="text" maxlength="8" placeholder="Friend's code" aria-label="Friend's race code" spellcheck="false" autocomplete="off"><button id="joinRace">Join</button></p>
+  </div>
+  <div id="raceCode" hidden><small>Race code</small><strong id="codeText"></strong><button class="small" id="copyCode">Copy</button></div>
+  <div id="raceResult" hidden><div class="placeRow"><strong id="place"></strong><span id="placeNote"></span></div><ul id="raceTimes"></ul></div>
+  <div class="tip" id="versusStatus" aria-live="polite"></div>
  </div>
  <div id="pauseOptions">
   <div class="pauseRun"><strong id="pausePlace"></strong><span id="pauseDistance"></span><span id="pauseScore"></span><span id="pauseCoins"></span></div>

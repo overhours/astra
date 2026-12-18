@@ -16,6 +16,9 @@ import {createEconomy,roadTest} from './economy.js'
 import {createShop} from './shop.js'
 import {Mileage,METERS_PER_COIN} from './mileage.js'
 import {Engine} from './audio.js'
+import {rival,finishLine} from './rival.js'
+import {Bot,botLevels} from './bot.js'
+import {connect,makeCode,cleanCode,readHello,readState,configured,LENGTHS} from './versus.js'
 import {traffic} from './traffic.js'
 import {env} from './weather.js'
 import {lineAt,nowPlaying} from './lyrics.js'
@@ -35,6 +38,7 @@ const surface=highway(scene),cityStep=city(scene),player=supercar()
 const reflection=reflectionPass(renderer,scene,player.car,surface.road),showTraffic=traffic(scene)
 const post=postprocess(renderer),race=new Race()
 const precip=precipitation(scene)
+const opponent=rival(scene),showFinish=finishLine(scene)
 const wallet=createEconomy(read,save),trails=new Mileage()
 // Pool two moving lights at the nearest lamp pair to put highlights across the paint.
 const lampLights=[-1,1].map(s=>{
@@ -194,18 +198,25 @@ function menuUI(){
  const pause=dialog==='pause',over=dialog==='over'
  $('kicker').textContent=over?district(race.finishDistance).name+'  ·  '+fleet[carId].name+'  ·  '+difficulties[level].name:'ASTRA  ·  '+difficulties[level].name
  if(drift)$('kicker').textContent='Drift Mode  ·  '+difficulties[level].name+(over?'  ·  '+district(race.finishDistance).name:'')
- $('title').textContent=$('title').dataset.text={pause:'Paused',controls:'Controls',settings:'Settings',lyrics:'Lyrics',over:'Wrecked'}[dialog]
+ $('title').textContent=$('title').dataset.text={pause:'Paused',controls:'Controls',settings:'Settings',lyrics:'Lyrics',over:'Wrecked',versus:'1v1 Race',result:'Finish'}[dialog]
+ if(dialog==='versus')$('kicker').textContent='Bot or friend'
+ if(dialog==='result')$('kicker').textContent='Race  ·  '+versus.length/1000+' km'
  if(dialog==='lyrics')$('kicker').textContent='Sky preview'
  $('keys').hidden=dialog!=='controls'
  $('options').hidden=dialog!=='settings'
  $('lyricOptions').hidden=dialog!=='lyrics'
  $('results').hidden=!over
  $('pauseOptions').hidden=!pause
- $('close').hidden=over
- $('quit').hidden=!pause&&!over
+ const online=dialog==='versus'||dialog==='result'
+ $('versusPanel').hidden=!online
+ $('close').hidden=over||dialog==='result'
+ $('quit').hidden=!pause&&!over&&dialog!=='result'
+ $('ok').hidden=dialog==='versus'
+ $('ok').disabled=false
  $('ok').innerHTML=pause?'Resume':over?'Race again <kbd>Enter</kbd>':'Done'
  $('toGarage').innerHTML='Garage <kbd>G</kbd>'
- $('quit').innerHTML=over?'Main menu <kbd>Esc</kbd>':'Main Menu'
+ $('quit').innerHTML=over||dialog==='result'?'Main menu <kbd>Esc</kbd>':'Main Menu'
+ if(online)versusUI()
  if(pause){
   $('pausePlace').textContent=district(race.distance).name
   $('pauseDistance').textContent=(race.distance/1000).toFixed(2)+' km'
@@ -257,17 +268,23 @@ function countUp(el,to){
 function open(name){
  if(mode==='wreck'||mode==='over')return
  held.clear()
- if(mode==='drive')mode='paused'
+ if(mode==='drive'&&(!versus||versus.bot)){mode='paused';pausedAt=performance.now()}
  dialog=name
  engine.update(false)
  menuUI()
 }
 function back(){
  if(dialog==='lyrics'){dialog='settings';return menuUI()}
+ if(dialog==='versus'){leaveVersus();dialog='';return menuUI()}
+ if(dialog==='result')return home()
  if(mode==='over')return home()
  if(mode==='paused'&&dialog!=='pause')dialog='pause'
  else{
-  if(mode==='paused')mode='drive'
+  if(mode==='paused'){
+   mode='drive'
+   // A paused bot race resumes where it stopped: move the shared start time on by the pause.
+   if(versus?.bot)versus.startAt+=performance.now()-pausedAt
+  }
   dialog=''
  }
  menuUI()
@@ -294,10 +311,14 @@ function chooseLevel(id){
  hud.record.textContent=fmt(best)
 }
 function record(){
+ if(versus)return
  if(race.points>best){records[scoreKey(level)]=best=race.points;save(scoreKey(level),best)}
 }
 function home(){
  record()
+ leaveVersus()
+ hud.best.previousSibling.nodeValue='Best '
+ chooseLevel(level)
  held.clear()
  mode='menu';dialog=''
  engine.stop()
@@ -354,7 +375,8 @@ function event(type,a,b,c){
   wreckSide=Math.abs(race.x)>1?-Math.sign(race.x):race.impactSide
   player.car.position.x=race.x
   impact(b)
-  mode='wreck';wreckTime=0;held.clear()
+  // Online you are back on the road in seconds, so keep the keys that are still held.
+  mode='wreck';wreckTime=0;if(!versus)held.clear()
   record()
   engine.update(false)
   menuUI()
@@ -372,6 +394,208 @@ function event(type,a,b,c){
   if(b&&keys.gas)player.backfire()
  }
 }
+// Race a friend: lobby, countdown, a race clock shared through the wall clock, live rival and results.
+let versus=null,raceLength=read('raceLength',5000),botLevel=read('botLevel','normal'),touchAt=0,resultTick=0,pausedAt=0
+if(!LENGTHS.includes(raceLength))raceLength=5000
+if(!botLevels[botLevel])botLevel='normal'
+const raceTime=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
+const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1
+const rivalName=()=>versus?.bot?botLevels[versus.level].name+' bot':fleet[versus?.them?.car??0].name
+function versusStatus(text){$('versusStatus').textContent=text;$('versusStatus').hidden=!text}
+function versusUI(){
+ const v=versus,done=dialog==='result'
+ $('versusSetup').hidden=!!v||done
+ $('raceCode').hidden=!v||v.role!=='host'||v.phase!=='lobby'||done
+ $('raceResult').hidden=!done
+ for(const b of $('raceLength').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.length===raceLength))
+ for(const b of $('botLevel').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.bot===botLevel))
+ $('hostRace').disabled=$('joinRace').disabled=!configured()
+ if(v)$('codeText').textContent=v.code
+ if(done)resultUI()
+}
+function openVersus(){
+ if(mode!=='menu'||dialog)return
+ dialog='versus';held.clear()
+ versusStatus(configured()?'':'Racing a friend online needs the race server. See server/README.md to set it up.')
+ menuUI()
+}
+function joinVersus(code,host){
+ if(!configured()||!host&&code.length<4)return
+ leaveVersus()
+ versus={code,role:host?'host':'guest',phase:'lobby',length:host?raceLength:0,seed:host?newSeed():0,
+  them:null,mine:0,theirs:0,again:false,theyAgain:false,left:false,sent:0,o:null}
+ versus.net=connect(code,!host,onNet)
+ versusStatus('Connecting…')
+ versusUI()
+}
+// A bot race runs entirely here: same shared traffic and finish, with a computer driver in the other lane.
+function raceBot(){
+ if(mode!=='menu')return
+ leaveVersus()
+ const car=(carId+1)%fleet.length
+ versus={code:'',role:'host',bot:true,level:botLevel,phase:'lobby',length:raceLength,seed:newSeed(),them:{car,build:fleet[car].factory},
+  mine:0,theirs:0,again:false,theyAgain:false,left:false,sent:0,o:null,net:{send(){},close(){},rtt:0}}
+ opponent.configure(car,fleet[car].factory)
+ countdown(3000)
+}
+function leaveVersus(){
+ if(!versus)return
+ versus.net.close();versus=null
+ opponent.clear();showFinish(1e9)
+}
+function hello(){
+ const m={t:'hello',car:carId,build:builds[carId]}
+ if(versus.role==='host')Object.assign(m,{length:versus.length,seed:versus.seed})
+ versus.net.send(m)
+}
+function onNet(m){
+ const v=versus
+ if(!v)return
+ const lag=n=>clamp(typeof n==='number'?n:0,0,8000)-v.net.rtt/2
+ switch(m.t){
+  case 'joined':
+   versusStatus(v.role==='host'?'Send this code to your friend. The race starts when they join.':'Joined. Waiting for the host…')
+   if(m.peer)hello()
+   break
+  case 'peer':
+   if(m.here){v.left=false;hello();break}
+   v.left=true
+   if(v.phase==='lobby'){v.them=null;versusStatus('Your friend left. Waiting for them to come back…')}
+   else{award(rivalName()+' left');resultUI()}
+   break
+  case 'nobody':v.refused='No race with that code. Check it with your friend.';break
+  case 'full':v.refused='That race already has two players.';break
+  case 'closed':
+   if(v.phase==='lobby'){
+    versus=null;versusUI()
+    versusStatus(v.refused||'Couldn’t reach the race server. Check your connection and try again.')
+   }else{v.left=true;award('Connection lost');resultUI()}
+   break
+  case 'hello':{
+   const h=readHello(m)
+   v.them=h
+   opponent.configure(h.car,h.build)
+   if(v.role==='host'){
+    // Both cars are known: count down. The guest starts half a round trip after it hears this.
+    v.net.send({t:'go',in:3500});countdown(3500)
+   }else if(h.length&&h.seed){
+    v.length=h.length;v.seed=h.seed
+    versusStatus('Racing '+rivalName()+' over '+v.length/1000+' km. Get ready…')
+   }
+   break}
+  case 'go':if(v.role==='guest'&&v.them&&v.seed)countdown(lag(m.in));break
+  case 'rematch':
+   if(v.role==='guest'&&Number.isInteger(m.seed)&&m.seed>0&&m.seed<2**32){v.seed=m.seed;countdown(lag(m.in))}
+   break
+  case 's':if(v.phase!=='lobby')opponent.feed(readState(m),performance.now());break
+  case 'fin':
+   if(typeof m.time==='number'&&m.time>0&&v.phase==='racing'&&!v.theirs){
+    v.theirs=m.time
+    if(!v.mine)award(rivalName()+' finished')
+    resultUI()
+   }
+   break
+  case 'again':v.theyAgain=true;rematch();resultUI();break
+ }
+}
+function countdown(ms){
+ const v=versus
+ Object.assign(v,{phase:'countdown',startAt:performance.now()+Math.max(0,ms),mine:0,theirs:0,again:false,theyAgain:false,shown:4,resultAt:0,o:null})
+ engine.init();engine.event('start',race.car.spec.cylinders)
+ intro=config.view!==2?0:introDuration
+ trails.reset();$('runCoins').textContent='0'
+ mode='drive';dialog=''
+ race.reset('normal',false,{seed:v.seed,length:v.length,x:(v.role==='host'?-1:1)*3.84})
+ if(v.bot){v.bot=new Bot(v.level,{seed:v.seed,length:v.length,x:3.84},wallet.spec(carId));opponent.feed(v.bot.state(),performance.now())}
+ followX=0;boostLevel=0;shake=0;wreckTime=0;lastNotice=-1;accumulator=0
+ fx.clear();marks.clear();player.repair()
+ $('driftMeter').hidden=true;$('points').hidden=true;$('hint').hidden=true
+ $('hud').classList.remove('drift')
+ $('scoreMode').textContent='Race · '+v.length/1000+' km'
+ hud.best.previousSibling.nodeValue='Gap '
+ menuUI()
+}
+function askRematch(){
+ const v=versus
+ if(!v||v.left||v.again)return
+ if(v.bot){v.seed=newSeed();return countdown(3000)}
+ v.again=true;v.net.send({t:'again'})
+ rematch();resultUI()
+}
+function rematch(){
+ const v=versus
+ if(!v||v.role!=='host'||!v.again||!v.theyAgain||v.left)return
+ v.seed=newSeed()
+ v.net.send({t:'rematch',seed:v.seed,in:3500});countdown(3500)
+}
+// Who is ahead: finish times first, then distance down the road.
+function place(){
+ const v=versus
+ if(v.mine)return v.theirs&&v.theirs<v.mine?2:1
+ if(v.theirs)return 2
+ return v.o&&v.o.d>race.distance?2:1
+}
+function resultUI(){
+ const v=versus
+ if(!v||dialog!=='result')return
+ const won=place()===1
+ $('place').textContent=won?'1st':'2nd'
+ $('place').classList.toggle('won',won)
+ $('placeNote').textContent=won?v.left&&!v.theirs?rivalName()+' left':'You win':rivalName()+' wins'
+ const rows=[['You · '+fleet[carId].name,raceTime(v.mine),true],
+  [rivalName(),v.theirs?raceTime(v.theirs):v.left?'Left the race':v.o?Math.max(0,(v.length-v.o.d)/1000).toFixed(2)+' km to go':'Racing',false]]
+ if(v.theirs&&v.theirs<v.mine)rows.reverse()
+ $('raceTimes').replaceChildren(...rows.map(([name,time,me])=>{
+  const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b')
+  a.textContent=name;b.textContent=time;li.className=me?'me':'';li.append(a,b);return li
+ }))
+ $('ok').textContent=v.left?'Rival gone':v.again?'Waiting for '+rivalName():'Rematch'
+ $('ok').disabled=v.left||v.again
+ versusStatus(v.theyAgain&&!v.again?rivalName()+' wants a rematch.':'')
+}
+// Side by side, each game moves its own car by half the overlap, so together they separate.
+function touch(o){
+ if(race.crashed||race.ghost||o.ghost||o.crashed)return
+ const me=race.car.spec,them=fleet[versus.them?.car??0]
+ const dx=o.x-race.x,pz=(me.length+them.length)*.46-Math.abs(o.z),px=(me.width+them.width)*.47-Math.abs(dx)
+ if(pz<=0||px<=0)return
+ const s=Math.sign(dx)||1,hw=me.width*.5,hl=me.length*.5
+ let contact
+ if(px<pz){
+  race.x-=s*px*.5;race.heading-=s*.04
+  if(versus.bot)versus.bot.race.x+=s*px*.5
+  contact={x:s*hw,z:clamp(o.z,-hl,hl),nx:-s,nz:0,force:Math.abs(race.vx)+2}
+ }else{
+  // Nose to tail: the car behind is held to the speed of the one in front.
+  const ahead=o.z<0
+  race.distance+=(ahead?-pz:pz)*.5
+  if(versus.bot){const b=versus.bot.race;b.distance-=(ahead?-pz:pz)*.5;b.v=ahead?Math.max(b.v,race.v):Math.min(b.v,race.v)}
+  contact={x:clamp(dx,-hw,hw),z:ahead?-hl:hl,nx:0,nz:ahead?1:-1,force:Math.abs(race.v-o.v)}
+  race.v=ahead?Math.min(race.v,o.v):Math.max(race.v,o.v)
+ }
+ if(clock-touchAt>.4&&contact.force>1.5){touchAt=clock;event('bump',dx,contact.force,contact)}
+}
+function versusFrame(wall,step){
+ const v=versus
+ if(v.bot&&v.phase==='racing'&&mode!=='paused'){
+  v.bot.advance((wall-v.startAt)/1000)
+  opponent.feed(v.bot.state(),wall)
+  if(v.bot.race.finished&&!v.theirs){v.theirs=v.bot.race.finished;if(!v.mine)award(rivalName()+' finished');resultUI()}
+ }
+ if(v.phase!=='lobby'){
+  v.o=opponent.update(step,wall,race.distance,clock)
+  if(v.o&&mode==='drive'&&v.phase==='racing')touch(v.o)
+ }
+ showFinish(race.distance-v.length)
+ if(v.phase==='racing'&&wall-v.sent>=50){
+  v.sent=wall
+  const f=n=>Math.round(n*1000)/1000
+  v.net.send({t:'s',d:f(race.distance),x:f(race.x),v:f(race.v),h:f(player.car.rotation.y),r:f(player.shell.rotation.z),p:f(player.shell.rotation.x),
+   st:f(race.steer),b:race.boost,k:race.braking,g:race.ghost>0&&race.ghost<9,c:race.crashed})
+ }
+ if(v.resultAt&&wall>=v.resultAt&&!dialog){v.resultAt=0;held.clear();dialog='result';menuUI()}
+ if(dialog==='result'&&wall-resultTick>500){resultTick=wall;resultUI()}
+}
 let currentSector=-1
 // Replacing even identical text nodes invalidates layout in the driving HUD.
 function hudText(el,value){
@@ -388,11 +612,19 @@ function driveUI(){
  }
  const length=(districts[sector+1]?.at??circuit)-start.at
  $('sectorProgress').style.transform='scaleX('+((local(race.distance)-start.at)/length)+')'
- hudText(hud.score,fmt(race.points))
- hudText(hud.best,fmt(Math.max(best,race.points)))
+ if(versus){
+  // Online: place instead of score, and the gap to the rival instead of the record.
+  const o=versus.o
+  hudText(hud.score,place()===1?'1ST':'2ND')
+  const gap=o?Math.round(race.distance-o.d):0
+  hudText(hud.best,o?(gap>0?'+':gap<0?'−':'')+Math.abs(gap)+' M':'—')
+ }else{
+  hudText(hud.score,fmt(race.points))
+  hudText(hud.best,fmt(Math.max(best,race.points)))
+ }
  hudText(hud.gear,race.v<.1?'N':String(race.gear))
  hudText($('km'),Math.round(race.v*3.6).toString().padStart(3,'0'))
- hudText($('distance'),(race.distance/1000).toFixed(2)+' KM')
+ hudText($('distance'),versus?(Math.min(race.distance,versus.length)/1000).toFixed(2)+' / '+versus.length/1000+' KM':(race.distance/1000).toFixed(2)+' KM')
  $('speed').style.setProperty('--rpm',race.rpm)
  $('rev').classList.toggle('redline',race.rpm>.89)
  $('hud').classList.toggle('boost',race.boost)
@@ -682,12 +914,21 @@ function bindKeys(){
  $('shopOpen').onclick=enterShop
  $('payout').onclick=enterShop
  $('start').onclick=begin
+ $('versusOpen').onclick=openVersus
+ $('hostRace').onclick=()=>joinVersus(makeCode(),true)
+ $('botRace').onclick=raceBot
+ for(const b of $('botLevel').querySelectorAll('button'))b.onclick=()=>{botLevel=b.dataset.bot;save('botLevel',botLevel);versusUI()}
+ $('joinRace').onclick=()=>joinVersus(cleanCode($('joinCode').value),false)
+ $('joinCode').oninput=e=>e.target.value=cleanCode(e.target.value)
+ $('joinCode').onkeydown=e=>{if(e.code==='Enter')$('joinRace').click()}
+ $('copyCode').onclick=()=>navigator.clipboard?.writeText(versus?.code??'').then(()=>versusStatus('Code copied. Send it to your friend.'),()=>{})
+ for(const b of $('raceLength').querySelectorAll('button'))b.onclick=()=>{raceLength=+b.dataset.length;save('raceLength',raceLength);versusUI()}
  $('pause').onclick=()=>open('pause')
  $('sound').onclick=toggleAudio
  $('controls').onclick=()=>open('controls')
  $('settings').onclick=()=>open('settings')
  $('close').onclick=back
- $('ok').onclick=()=>mode==='over'?begin():back()
+ $('ok').onclick=()=>dialog==='versus'?null:dialog==='result'?askRematch():mode==='over'?begin():back()
  $('toGarage').onclick=()=>{home();$('garageOpen').click()}
  $('quit').onclick=home
  document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>open(btn.dataset.action))
@@ -764,7 +1005,7 @@ function bindKeys(){
    if(!e.repeat){if(dialog)back();else if(mode==='drive')open('pause');else if(mode==='garage')home()}
    return
   }
-  if(k==='KeyR'&&!e.repeat&&(mode==='drive'||mode==='wreck'||mode==='over'||dialog==='pause')){begin();return}
+  if(k==='KeyR'&&!e.repeat&&!versus&&(mode==='drive'||mode==='wreck'||mode==='over'||dialog==='pause')){begin();return}
   if(k==='KeyG'&&!e.repeat&&mode==='over'){$('toGarage').click();return}
   if(k==='Enter'&&document.activeElement?.tagName!=='BUTTON'&&document.activeElement?.tagName!=='SELECT'){
    e.preventDefault()
@@ -827,7 +1068,17 @@ function frame(now){
  if(running){
   poll()
   const prevBoost=race.boost
-  accumulator+=dt
+  const wall=performance.now()
+  if(versus?.phase==='countdown'){
+   // Hold the car on the line until the shared start time.
+   const left=Math.ceil((versus.startAt-wall)/1000)
+   if(left>0&&left<=3&&left!==versus.shown){versus.shown=left;award(String(left));engine.event('click')}
+   if(wall>=versus.startAt){versus.phase='racing';award('GO');shake=.09}
+  }
+  if(versus?.mine)Object.assign(keys,{gas:false,nitro:false,brake:race.v>4,left:false,right:false})
+  // Online, the race clock follows the wall clock so both games place traffic at the same moment.
+  if(versus)accumulator=versus.phase==='racing'?Math.min(.5,(wall-versus.startAt)/1000-race.elapsed):0
+  else accumulator+=dt
   while(accumulator>=1/120){
    race.step(1/120,keys,event)
    accumulator-=1/120
@@ -838,12 +1089,26 @@ function frame(now){
    $('runCoins').textContent=trails.earned
    replay($('runCoins'),'bump')
   }
+  if(versus&&race.finished&&!versus.mine){
+   versus.mine=race.finished;race.ghost=Infinity
+   versus.net.send({t:'fin',time:race.finished})
+   award(place()===1?'1st':'2nd');engine.event('finish')
+   versus.resultAt=wall+1800
+  }
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)
   driveUI()
  }
  let step=running?dt:0
- if(mode==='wreck'){
+ if(mode==='wreck'&&versus){
+  // No slow motion online: the shared clock keeps running. Back on the road after a short pause.
+  wreckTime+=step=dt
+  const target=(performance.now()-versus.startAt)/1000
+  for(let n=0;n<60&&race.elapsed<target;n++)race.wreck(1/120,event)
+  scrape(step)
+  if(wreckTime>2.4){race.respawn();mode='drive';intro=introDuration;menuUI()}
+ }
+ else if(mode==='wreck'){
   // Slow motion through the impact, easing back to real time before the results.
   step=dt*(.24+.76*clamp((wreckTime-.45)/.8))
   wreckTime+=step
@@ -860,6 +1125,7 @@ function frame(now){
   scrape(dt)
  }
  positionView(step)
+ if(versus)versusFrame(performance.now(),step)
  if(race.crashed){
   engine.wreck(race,wreckTime,env.rain.value,env.tunnel.value)
   // Camera collision: drop any vehicle that would sit between the orbiting camera and the wreck.

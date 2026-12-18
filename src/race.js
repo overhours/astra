@@ -23,6 +23,25 @@ export const difficulties={
  normal:{name:'Normal',spacing:1,ramp:5200,pairs:1,merge:.215,warning:.68,recovery:1,combo:4.5},
  hard:{name:'Hard',spacing:.76,ramp:3300,pairs:1.46,merge:.36,warning:.54,recovery:.77,combo:3.2}
 }
+const lowerBound=(cars,o)=>{
+ let a=0,b=cars.length
+ while(a<b){const m=a+b>>1;if(cars[m].o<o)a=m+1;else b=m}
+ return a
+}
+// Light traffic for a race of the given length: one car per lane every 140–380 m, right lanes slower.
+export function schedule(seed,length){
+ let s=seed>>>0||1
+ const r=()=>(s=Math.imul(s^s>>>15,1|s)+0x6d2b79f5>>>0,((s^s>>>13)>>>0)/4294967296)
+ return [-2,-1,0,1,2].map(lane=>{
+  const speed=27-lane*2.2,cars=[]
+  // Cover the road from the grid to well past the finish line, wherever the cars have moved by then.
+  for(let o=70+r()*180;o<length+3000;o+=140+r()*240){
+   const n=r()
+   cars.push({o,type:lane>0&&n>.8?3:n<.35?0:n<.65?1:2,color:colours[Math.floor(r()*colours.length)]})
+  }
+  return {lane,speed,cars}
+ })
+}
 export class Race{
  constructor(random=Math.random){
   this.random=random
@@ -32,14 +51,18 @@ export class Race{
   this.reset()
  }
  setCar(id,spec=fleet[id]){this.car=tuning(spec)}
- reset(mode,drift=this.driftMode??false){
+ reset(mode,drift=this.driftMode??false,versus=null){
   this.driftMode=drift
+  // A head-to-head race: both players compute the same traffic from a shared seed and clock.
+  this.versus=versus&&{...versus,lanes:schedule(versus.seed,versus.length)}
+  this.finished=0;this.ghost=0
   this.slipAngle=0;this.slipRate=0;this.bodyYaw=0;this.drifting=false
   this.stylePoints=0;this.slideMetres=0;this.driftPasses=0;this.precision=0
   if(mode!==undefined)this.difficulty=Object.hasOwn(difficulties,mode)?difficulties[mode]:difficulties.normal
   Object.assign(this,{x:0,v:0,vx:0,steer:0,heading:0,yawRate:0,slide:0,rollRate:0,roll:0,pitch:0,accel:0,gear:1,rpm:0,shiftTime:0,boost:false,nitro:1,nitroLock:false,
    braking:false,hit:null,wx:0,spin:0,spinRate:0,elapsed:0,distance:0,points:0,bonus:0,passes:0,near:0,combo:0,bestCombo:0,comboLeft:0,peak:0,survived:0,finishDistance:0,scrape:0,crashed:false,impactSide:0,trafficTick:0,spawnAt:0})
   this.traffic.forEach(c=>c.active=false)
+  if(this.versus){this.x=versus.x??0;return}
   const grid=[[-1,-19,0],[1,-33,1],[-2,-64,2],[2,-94,3],[0,-126,1],[-1,-167,3],[2,-189,0],[-2,-224,1],[1,-254,0]]
   for(let [lane,z,type] of grid){
     const start=z*this.difficulty.spacing
@@ -227,6 +250,47 @@ export class Race{
   if(c)c.wx=-this.wx*(c.type===3?.16:.64)
   emit('crash',this.impactSide,contact)
  }
+ // Race traffic is a pure function of the seed and race clock, so both players see the same cars.
+ // Cars keep their lane at a fixed speed. Only the player can hit them.
+ shareTraffic(emit=()=>{}){
+  const t=this.elapsed,d=this.distance,seen=new Set()
+  this.versus.lanes.forEach((lane,i)=>{
+   const shift=lane.speed*t
+   // Offsets are sorted. Visit only the cars between 25 m behind and 320 m ahead.
+   let k=lowerBound(lane.cars,d-25-shift)
+   for(;k<lane.cars.length&&lane.cars[k].o+shift<=d+320;k++){
+    const car=lane.cars[k],id=i*100000+k
+    seen.add(id)
+    let c=this.traffic.find(c=>c.active&&c.id===id)
+    if(!c){
+     c=this.traffic.find(c=>!c.active)
+     if(!c)continue
+     Object.assign(c,{active:true,id,lane:lane.lane,target:lane.lane,x:lane.lane*LANE,type:car.type,...types[car.type],
+      color:car.color,speed:lane.speed,turn:0,indicator:0,braking:false,wx:0,bumped:0,duration:0,passed:false,sounded:false,closest:99})
+    }
+    c.z=d-car.o-shift
+    if(c.z>3)continue
+    const dx=Math.abs(c.x-this.x),halfLength=2.12+c.l*.48,edge=dx-.922-c.w*.474
+    if(Math.abs(c.z)<halfLength&&edge< -clamp(Math.abs(c.z)-halfLength+.65)*.42){
+     // A ghost stays one until it is clear of the car it is passing through.
+     if(this.ghost){this.ghost=Math.max(this.ghost,.25);continue}
+     this.hit=c;this.crash(c.x-this.x,emit);return
+    }
+    if(this.ghost)continue
+    if(c.z> -6&&!c.sounded&&this.v-c.speed>3){c.sounded=true;if(dx<8)emit('passby',c.x-this.x,this.v-c.speed)}
+   }
+  })
+  for(const c of this.traffic)if(c.active&&!seen.has(c.id))c.active=false
+ }
+ // Back on the road after a wreck: straight, in the clearest lane, briefly passing through traffic.
+ respawn(){
+  const blocked=lane=>this.traffic.some(c=>c.active&&c.lane===lane&&c.z> -45&&c.z<12)
+  const lane=[0,-1,1,-2,2].map(l=>Math.round(this.x/LANE)+l).find(l=>Math.abs(l)<=2&&!blocked(l))??0
+  Object.assign(this,{crashed:false,hit:null,x:lane*LANE,v:Math.max(this.v,16),vx:0,wx:0,heading:0,yawRate:0,spin:0,spinRate:0,
+   slipAngle:0,slipRate:0,bodyYaw:0,roll:0,rollRate:0,steer:0,scrape:0,boost:false,ghost:2})
+  // The wreck pushed cars around locally. Put them back on the shared schedule.
+  this.traffic.forEach(c=>c.active=false)
+ }
  // Half extents of the player's footprint, widened as the car spins.
  footprint(){
   const s=Math.abs(Math.sin(this.spin)),c=Math.abs(Math.cos(this.spin))
@@ -389,6 +453,12 @@ export class Race{
   this.distance+=this.v*dt
   const flank=this.driftMode?(Math.abs(Math.sin(this.bodyYaw))*car.spec.length+(Math.abs(Math.cos(this.bodyYaw))-1)*car.spec.width)*.5:0
   if(Math.abs(this.x)+flank>9.93){this.crash(this.x,emit);return}
+  if(this.versus){
+   this.ghost=Math.max(0,this.ghost-dt)
+   if(!this.finished&&this.distance>=this.versus.length)this.finished=this.elapsed
+   this.shareTraffic(emit)
+   return
+  }
   this.trafficTick-=dt
   const think=this.trafficTick<=0
   if(think)this.trafficTick=.15
