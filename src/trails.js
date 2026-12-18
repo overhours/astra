@@ -6,12 +6,10 @@ const lead=168
 // One rare coin at a time. A separate random stream, so trying a different line never changes traffic.
 export class Trails{
  constructor(){this.reset()}
- reset(level,seed=1){
+ reset(seed=1){
   this.seed=seed
-  this.items=[]
-  this.pickups=[]
-  this.earned=this.collected=this.lastLane=this.index=0
-  this.lastHit=-Infinity
+  this.coin=this.lastHit=null
+  this.earned=this.lastLane=this.index=0
   this.next=46
  }
  random(){
@@ -32,28 +30,25 @@ export class Trails{
    }
    if(cost<best){best=cost;lane=a}
   }
-  this.items.push({x:lane*LANE,at,z:r.distance-at})
+  this.coin={x:lane*LANE,at,z:r.distance-at}
   this.lastLane=lane
   this.index++
   this.next+=800+Math.floor(this.random()*400)
  }
  update(r){
-  // Keep the forward queue small even if a replay seeks across many km.
+  // A replay may seek across many km. The spacing exceeds the draw distance.
   if(this.next<r.distance-100)this.next=r.distance+50
-  while(this.next<=r.distance+lead)this.plan(r)
-  let n=0
+  if(this.next<=r.distance+lead)this.plan(r)
+  const coin=this.coin
+  if(!coin)return
+  coin.z=r.distance-coin.at
+  if(coin.z>2){this.coin=null;return}
+  if(coin.z< -2.4)return
   const reach=r.car.spec.width*.5+.54+Math.abs(Math.sin(r.bodyYaw))*1.25
-  for(const coin of this.items){
-   coin.z=r.distance-coin.at
-   if(coin.z>2)continue
-   if(coin.z>=-2.4&&Math.abs(coin.x-r.x)<=reach){
-    const amount=COIN*(r.drifting?2:1)
-    this.lastHit=r.elapsed
-    this.earned+=amount
-    this.collected++
-    this.pickups.push({x:coin.x,at:coin.at,time:r.elapsed,speed:r.v,amount,drift:r.drifting})
-   }else this.items[n++]=coin
-  }
-  this.items.length=n
+  if(Math.abs(coin.x-r.x)>reach)return
+  const amount=COIN*(r.drifting?2:1)
+  this.earned+=amount
+  this.lastHit={x:coin.x,at:coin.at,time:r.elapsed,speed:r.v,amount,drift:r.drifting}
+  this.coin=null
  }
 }

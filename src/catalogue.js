@@ -36,6 +36,7 @@ export const rims=['Split forged','Monoblock','Turbine']
 export const roofs=['Exposed carbon','Body colour']
 export const spoilers=['Factory','Ducktail','Circuit']
 export const defaultBuilds=()=>fleet.map(v=>({...v.factory}))
+export const plateText=value=>value.toUpperCase().replace(/[^A-Z0-9 -]/g,'').slice(0,8)
 
 // Merge saved garage builds over the factory ones, keeping a saved choice only if it still exists,
 // so a shorter option list in an update (or a hand-edited save) can't break startup.
@@ -46,7 +47,7 @@ export function restoreBuilds(saved){
   for(const key in old??{}){
    const v=old[key],list=options[key]
    if(list?Number.isInteger(v)&&v>=0&&v<list.length:key==='paint'?/^#[0-9a-f]{6}$/i.test(v):key==='plate'&&typeof v==='string')
-    out[key]=key==='plate'?v.slice(0,8):v
+    out[key]=key==='plate'?(plateText(v).trim()||b.plate):v
   }
   return out
  })

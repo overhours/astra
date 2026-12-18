@@ -4,6 +4,32 @@ import * as T from 'three'
 import {visibility} from '../src/visibility.js'
 import {centerAt,gradeAt,travelPath,seaLevelAt,roadSlopeAt} from '../src/route.js'
 import {Race} from '../src/race.js'
+import {skidMarks} from '../src/skid.js'
+
+test('drift marks upload the nearby rear tracks and preserve the full trail for a wreck',()=>{
+ const scene=new T.Scene(),marks=skidMarks(scene),r=new Race()
+ const mesh=scene.children[0],g=mesh.geometry,pos=g.attributes.position
+ r.reset('normal',true)
+ const draw=sliding=>{r.distance++;marks.update(r,0,0,sliding)}
+ for(let i=0;i<300;i++)draw(true)
+ const indices=()=>Array.from(g.index.array.subarray(0,g.drawRange.count))
+ const near=indices()
+ assert.ok(near.length>0&&near.length<30*12)
+ assert.ok(near.every(j=>j%8>=4),'Only the rear tyres mark a drift')
+ assert.ok(Math.max(...near.map(i=>pos.getZ(i)))>=17)
+ assert.ok(pos.updateRanges[0].count<pos.array.length/4)
+ assert.equal(g.index.updateRanges[0].count,near.length)
+ r.crashed=true
+ draw(true);draw(true)
+ const all=indices()
+ assert.ok(Math.max(...all.map(i=>pos.getZ(i)))>240,'Keep contacts across ring wrap')
+ assert.ok(all.slice(-24).some(j=>j%8<4),'The front tyres can skid on impact')
+ marks.clear()
+ draw(true);draw(false);draw(true)
+ assert.equal(g.drawRange.count,0,'A gap between slides must stay unpainted')
+ draw(true)
+ assert.equal(g.drawRange.count,24)
+})
 
 test('waterfront foundations follow the water plane over hills and across laps',()=>{
  for(const m of [0,750,2230,3780,6395,39218]){

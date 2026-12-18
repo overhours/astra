@@ -1,18 +1,35 @@
 import {fleet} from './catalogue.js'
+import {Race} from './race.js'
 
 // One wallet across both modes. Parts belong to the chassis they were fitted to.
 export const MAX_LEVEL=5
 export const upgrades=[
- {key:'speed',name:'Transmission',description:'Extend top speed with longer upper gears.',step:12,unit:'km/h',cost:20},
- {key:'acceleration',name:'Engine',description:'Add power for quicker launches and overtakes.',step:4,unit:'%',cost:18},
- {key:'brakes',name:'Brakes',description:'Increase braking force for shorter stops.',step:5,unit:'%',cost:15},
- {key:'handling',name:'Tyres',description:'Increase grip for faster lane changes.',step:3,unit:'%',cost:16},
- {key:'nitro',name:'Nitro tank',description:'Hold boost longer on a full tank.',step:6,unit:'%',cost:17}
+ {key:'speed',name:'Transmission',metric:'Top speed with nitro',step:12,unit:'km/h',cost:20},
+ {key:'acceleration',name:'Engine',metric:'0–100 km/h',step:4,unit:'s',cost:18},
+ {key:'brakes',name:'Brakes',metric:'100–0 km/h',step:5,unit:'m',cost:15},
+ {key:'handling',name:'Tyres',metric:'Handling',step:3,unit:'',cost:16},
+ {key:'nitro',name:'Nitro tank',metric:'Full tank boost',step:6,unit:'s',cost:17}
 ]
 const parts=new Map(upgrades.map(part=>[part.key,part]))
 const tiers=[1,2,3,5,8]
 const validCar=id=>Number.isInteger(id)&&id>=0&&id<fleet.length
 const validCoins=n=>Number.isSafeInteger(n)&&n>=0
+
+// Run the garage and shop measurements on an empty road, without drawing
+// random numbers from the player's next traffic grid.
+export function roadTest(spec,key){
+ if(key==='speed')return Math.round(spec.boostMax*3.6)
+ if(key==='handling')return Math.round(spec.handling*100)
+ const r=new Race(()=>.5),brake=key==='brakes',nitro=key==='nitro'
+ r.setCar(0,spec)
+ r.traffic.length=0
+ r.spawnAt=Infinity
+ if(brake)r.v=100/3.6
+ const keys={gas:!brake,brake,nitro}
+ const done=brake?()=>r.v===0:nitro?()=>r.nitro===0:()=>r.v>=100/3.6
+ while(!done()&&r.elapsed<20)r.step(1/120,keys)
+ return brake?r.distance:r.elapsed
+}
 
 export function createEconomy(read,save){
  const data=read('economy',{})

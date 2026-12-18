@@ -25,8 +25,10 @@ const trim=paint(0x171420,.16,.55)
 const metal=paint(0x787581,.74,.29)
 const lamps=basic(0xff2032),lights=basic(0xffefcb)
 const pearl=paint(0xd0cbd0,.32,.42)
-const amber=basic(0xff9a21)
-lamps.color.multiplyScalar(2.84)
+const amber=basic(0xff9a21),turnLamp=basic(0xff9205),stopLamp=basic(0xff1714)
+lamps.color.multiplyScalar(1.65)
+stopLamp.color.multiplyScalar(7.5)
+turnLamp.color.multiplyScalar(8)
 amber.color.multiplyScalar(4.1)
 lights.color.multiplyScalar(2.52)
 const plate=basic(0xffd5a0)
@@ -56,11 +58,16 @@ function tires(root,w,xs,r){
   for(let i=0;i<3;i++)box(root,metal,.024,r*1.26,.046,x+.025*s,r,z).rotation.x=i*pi/3
  }
 }
+// Mount the high brake light on the same rear glass as its housing.
+const profiles=[
+ {h:.925,roof:1.493,back:.738},
+ {h:1.071,roof:1.76,back:types[1].l/2-.424},
+ {h:.804,roof:1.268,back:.513}
+]
 function trafficCar(type){
  const g=new T.Group(),{l,w}=types[type]
  const suv=type===1,sport=type===2,d=l/2,r=suv?.39:.332,x=w*.5
- const h=suv?1.071:sport?.804:.925
- const roof=suv?1.76:sport?1.268:1.493
+ const {h,roof,back}=profiles[type]
  const axles=[-d*.617,d*.622]
  const slices=[-d,-d+.053,-d+.132,-d+.262,-d+.409,-.94,0,.98,d-.459,d-.297,d-.156,d-.05,d]
  for(const z of axles){
@@ -94,7 +101,7 @@ function trafficCar(type){
   box(g,body,w*.964,.175,.273,0,.363,sign*(d-.127),.062)
  }
  box(g,body,w*.914,.075,.43,0,h-.017,d-.237,.034)
- const front=sport?-.273:-.404,back=suv?d-.424:sport?.513:.738
+ const front=sport?-.273:-.404
  const panes=[[-1.39,h-.01,.86],[-1.18,h+.123,.875],[front-.13,roof-.091,.779],[front,roof-.025,.76],[back,roof-.04,.763],[back+.12,roof-.098,.77],[suv?d-.046:d-.75,h+.069,.855],[suv?d-.039:d-.622,h-.045,.869]]
  sheet(g,windows,panes.map(([z,y,v])=>[[-.926*x,h-.11,z],[x*-v,y,z],[0,y+.021,z],[x*v,y,z],[x*.926,h-.11,z]]))
  // Crown the roof and blend the side rails into both windscreens.
@@ -150,7 +157,7 @@ function trafficCar(type){
  box(g,trim,.51,.154,.034,0,h-.362,d+.013)
  mesh(g,new T.PlaneGeometry(.409,.122),license,0,h-.362,d+.04)
  if(!suv)tube(g,trim,[[-x*.908,h+.02,d-.079],[-x*.549,h+.033,d-.01],[0,h+.038,d-.016],[x*.549,h+.033,d-.01],[x*.908,h+.02,d-.079]],.018,6,23)
- box(g,lamps,.444,.038,.055,0,roof-.092,back+.115)
+ box(g,trim,.49,.072,.055,0,roof-.092,back+.115)
  box(g,metal,.112,.062,.04,0,h-.215,d+.022)
  // Rear window heater, deck seam and a recessed registration panel.
  for(let i=1;i<9;i++){
@@ -212,7 +219,7 @@ function truck(){
 // single extrusion replaces hundreds of small trim and suspension pieces.
 function distantCar(type){
  const g=new T.Group(),{w,l}=types[type],d=l/2,x=w/2
- const h=[.925,1.071,.804][type],top=[1.49,1.76,1.268][type]
+ const {h,roof:top}=profiles[type]
  const end=type===1?d-.28:d-.84
  for(const s of [-1,1]){
   sheet(g,body,[-d,-d+.36,0,d-.31,d].map(z=>{
@@ -236,11 +243,11 @@ export function traffic(scene){
  const groups=types.map((_,i)=>batch(scene,i===3?truck():trafficCar(i),32,true))
  const distant=[0,1,2].map(i=>batch(scene,distantCar(i),32))
  const signals=new T.Group()
- box(signals,amber,.186,.123,.074)
+ box(signals,turnLamp,.261,.107,.055)
  const blink=batch(scene,signals,32)
  const stops=new T.Group()
- box(stops,lamps,.423,.052,.05)
- const brake=batch(scene,stops,64)
+ box(stops,stopLamp,.32,.086,.05)
+ const brake=batch(scene,stops,96)
  const tint=new T.Color()
  for(const b of [...groups,...distant,blink,brake])b.list.forEach(o=>bendObject(o))
  return (cars,time)=>{
@@ -249,17 +256,23 @@ export function traffic(scene){
    const m=transform(c.x,0,c.z,1,c.turn)
    const pool=c.type<3&&c.z< -85?distant:groups
    pool[c.type].add(m,tint.set(c.color),body)
-   let z=c.z+c.l*.5+(c.type===3?.041:.085),y=[.75,.89,.634,.747][c.type]
    if(!c.indicator&&!c.braking)continue
    const sc=Math.sin(c.turn),cc=Math.cos(c.turn)
-   const offset=z-c.z
-   if(c.indicator&&time%.64<.335){
-    const dx=c.indicator*c.w*.402
-    blink.add(transform(c.x+dx*cc+sc*offset,y,c.z+cc*offset-sc*dx,c.type===3?1:.74,c.turn))
+   const truck=c.type===3,offset=c.l*.5+(truck?-.045:.083),y=truck?.75:profiles[c.type].h-.18
+   // Start each warning on a lit phase, even when other cars are mid-blink.
+   if(c.indicator&&(time-c.signalAt)%.64<.36){
+    const dx=c.indicator*c.w*(truck?.424:.4),z=offset-(truck?0:.04)
+    blink.add(transform(c.x+dx*cc+sc*z,y,c.z+cc*z-sc*dx,truck?1.55:1,c.turn,1))
    }
-   if(c.braking)for(const d of [-1,1]){
-    const dx=d*c.w*.299
-    brake.add(transform(c.x+dx*cc+sc*offset,y,c.z+cc*offset-sc*dx,1,c.turn))
+   if(c.braking){
+    for(const d of [-1,1]){
+     const dx=d*c.w*(truck?.32:.25)
+     brake.add(transform(c.x+dx*cc+sc*offset,y,c.z+cc*offset-sc*dx,truck?1.86:1,c.turn,1))
+    }
+    if(!truck){
+     const {back,roof}=profiles[c.type],z=back+.152
+     brake.add(transform(c.x+sc*z,roof-.092,c.z+cc*z,.64,c.turn,1.44,1))
+    }
    }
   }
   for(let b of groups)b.flush()

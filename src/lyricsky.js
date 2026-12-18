@@ -52,7 +52,7 @@ export function lyricSky(scene){
  const root=new T.Group(),slots=[0,1].map(make)
  root.renderOrder=101
  scene.add(root)
- let look={style:'neon',font:'barlow',color:'#87f5ff',size:1,height:.7},current=0,key=null,fade=0,clock=0
+ let look={style:'neon',font:'barlow',color:'#87f5ff',size:1,height:.7},current=0,key=null,fade=0,clock=0,previewing=false
  function make(){
   const sharp=document.createElement('canvas'),soft=document.createElement('canvas'),order=document.createElement('canvas')
   sharp.width=soft.width=W;sharp.height=soft.height=H
@@ -112,6 +112,7 @@ export function lyricSky(scene){
   s.uniforms.map.value.needsUpdate=s.uniforms.soft.value.needsUpdate=s.uniforms.order.value.needsUpdate=true
  }
  function setLook(next){
+  const redraw=look.style!==next.style||look.font!==next.font
   look={...look,...next}
   const style=['neon','skywriting','laser'].indexOf(look.style)
   for(const s of slots){
@@ -120,13 +121,21 @@ export function lyricSky(scene){
    const m=s.mesh.material
    m.blending=look.style==='skywriting'?T.NormalBlending:T.CustomBlending
    m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor
-   s.mesh.material.needsUpdate=true
-   draw(s)
+   if(redraw&&s.text)draw(s)
   }
  }
  // line: {key,text,progress} or null. visible: 0..1 for the menu, tunnels and weather.
- function update(dt,line,visible,camera){
+ function update(dt,line,visible,camera,preview=false){
   clock+=dt
+  if(preview!==previewing){
+   previewing=preview
+   key=null;fade=preview?1:0
+   for(const s of slots){
+    s.text='';s.leaving=false;s.mesh.visible=false
+    s.mesh.material.depthTest=!preview
+    s.mesh.layers.set(preview?2:0)
+   }
+  }
   fade+=(visible-fade)*(1-Math.exp(-dt*4))
   const nextKey=line?line.key:null
   if(nextKey!==key){
@@ -142,9 +151,20 @@ export function lyricSky(scene){
   }
   // About 380 m out, at the chosen height above the horizon.
   const d=380,lift=(4+look.height*12)*Math.PI/180
-  root.position.set(camera.position.x*.5,camera.position.y+d*Math.tan(lift),camera.position.z-d)
-  root.rotation.set(-.2+lift*.6,Math.sin(clock*.11)*.025,Math.sin(clock*.07)*.008)
-  const width=150*look.size,sky=look.style==='skywriting'
+  let width=150*look.size
+  if(preview){
+   // Frame the actual material beside the controls, even when parked in a tunnel
+   // or facing away from the road in the garage. Keep it out of the mirrors.
+   const aspect=camera.aspect,tall=aspect<=1.2,h=2*d*Math.tan(camera.fov*Math.PI/360)
+   const y=tall?.27+.10*look.height:.16+.20*look.height
+   root.quaternion.copy(camera.quaternion)
+   root.position.set(tall?0:-.20*h*aspect,y*h,-d).applyQuaternion(root.quaternion).add(camera.position)
+   width=h*look.size*(tall?Math.min(.34,aspect*.67):Math.min(.48,aspect*.38))
+  }else{
+   root.position.set(camera.position.x*.5,camera.position.y+d*Math.tan(lift),camera.position.z-d)
+   root.rotation.set(-.2+lift*.6,Math.sin(clock*.11)*.025,Math.sin(clock*.07)*.008)
+  }
+  const sky=look.style==='skywriting'
   for(const s of slots){
    s.age+=dt;s.life+=dt
    const u=s.uniforms

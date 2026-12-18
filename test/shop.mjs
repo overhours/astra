@@ -28,6 +28,12 @@ try{
  await click('shopOpen')
  await tick(4)
  assert.ok(await page.isDisabled('#shopBuy'))
+ assert.match(await page.textContent('.shopTip'),/\+5 per pickup.*\+10 while drifting/)
+ assert.equal(await text('shopTest'),'396 → 408 km/h')
+ await page.setViewportSize({width:320,height:640})
+ await tick(2)
+ assert.ok(await page.locator('.shopPanel').evaluate(p=>p.scrollHeight<=p.clientHeight&&p.scrollWidth<=p.clientWidth))
+ await page.setViewportSize({width:1280,height:720})
  await key.press('Escape')
  await key.down('w')
  await key.down('Shift')
@@ -47,6 +53,16 @@ try{
  const menu=await page.locator('#quit').boundingBox()
  const column=await page.locator('#modal').boundingBox()
  assert.ok(menu.x+menu.width<=column.x+column.width+1,'Results actions must fit their column')
+ await page.setViewportSize({width:320,height:640})
+ for(const id of ['title','ok','toGarage','quit']){
+  assert.ok(await page.locator('#'+id).evaluate(el=>{
+   const range=document.createRange()
+   range.selectNodeContents(el)
+   const text=range.getBoundingClientRect(),box=el.getBoundingClientRect()
+   return text.left>=box.left-1&&text.right<=box.right+1
+  }),id+' must fit in portrait, including the keycap')
+ }
+ await page.setViewportSize({width:1280,height:720})
  await click('payout')
  await tick(4)
  const initial=+await text('shopBalance')
@@ -64,11 +80,19 @@ try{
  assert.equal(+await text('balance'),initial-20)
  await click('garageOpen')
  assert.match(await text('statTop'),/372 km/)
+ for(const [width,height] of [[320,640],[540,960],[768,1024],[1024,768],[1920,810],[1280,720]]){
+  await page.setViewportSize({width,height})
+  assert.ok(await page.locator('#garage').evaluate(g=>g.scrollHeight<=g.clientHeight&&g.scrollWidth<=g.clientWidth),
+   'Garage controls must fit at '+width+'×'+height)
+ }
  await key.press('u')
  await tick(3)
  assert.ok(await page.isVisible('#shop'))
  await key.press('ArrowDown')
  assert.match(await text('shopLevel'),/Engine/)
+ assert.equal(await text('shopTest'),(await text('statSprint')).split(' ')[0]+' → 2.66 s')
+ await key.press('ArrowDown')
+ assert.match(await text('shopTest'),/^\d+\.\d → \d+\.\d m$/)
  await click('shopBack')
  assert.ok(await page.isVisible('#garage'))
  assert.deepEqual(errors,[])

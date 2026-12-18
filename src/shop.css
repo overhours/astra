@@ -26,6 +26,7 @@
  padding:0 .9em;letter-spacing:.025em;background:#ffffff09;border:1px solid #ffffff10}
 #shopParts button::before,#shopParts button::after{display:none}
 #shopParts button:hover{background:#ffffff13}
+#shopParts button:focus-visible{outline:1px solid white;outline-offset:1px}
 #shopParts button[aria-pressed=true]{background:linear-gradient(100deg,#a31d3b99,#30172b77);
  border-color:#ff485d;box-shadow:inset 3px 0 var(--red)}
 #shopParts button>svg{stroke-width:1.55;stroke-linecap:round;width:1.76em;height:1.76em}
@@ -35,11 +36,15 @@
 .shopBars .installed{background:#fff}
 .shopBars .next{background:#ff4661;box-shadow:0 0 .6em #ff253f80}
 .shopCost{font-size:1.08em;color:var(--gold);justify-content:flex-end;gap:.3em}
+.short .shopCost{color:var(--muted)}
+.short .shopCoin{opacity:.6}
 .shopStat{font:600 .94em Barlow;color:var(--muted);white-space:nowrap;text-transform:none}
-.shopStat em{font-style:normal;color:var(--cyan)}
-.shopDetail{margin-top:1.3em;min-height:4.7em}
+.shopStat em{font-style:normal}
+.shopStat em,#shopTest em{color:var(--cyan)}
+.shopDetail{display:flex;align-items:center;justify-content:space-between;gap:.4em;margin:1em .25em 1.25em}
 #shopLevel{color:#ff8896}
-#shopDesc{font-size:1.03em;margin:.32em 0 0;line-height:1.32}
+#shopDesc{font-size:1.03em;margin:.28em 0 0}
+#shopTest{font:800 italic 1.53em/1 Barlow;white-space:nowrap}
 .shopActions{gap:1.2em;margin:0 .4em}
 #shop .shopActions button{height:3em;font-size:1.15em;gap:.44em}
 #shopBack{width:32%}
@@ -51,11 +56,14 @@
 #shopBuy:disabled::after{display:none}
 #shopStatus{text-align:center;color:var(--muted);font-size:.96em;margin-top:.93em}
 #shopStatus.confirmed{color:var(--cyan);animation:rise .22s both}
-.shopTip{position:absolute;left:4vw;bottom:6vh;gap:.65em;font-size:1.1em;text-shadow:0 2px 6px #000}
+.shopTip{position:absolute;left:4vw;bottom:6vh;gap:.8em;text-shadow:0 2px 6px #000;padding:.55em 1em;isolation:isolate;white-space:nowrap}
+.shopTip::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#151024e6,#0a0a1da8);border-left:.2em solid var(--gold);transform:skewX(-13deg)}
+.shopTip span+span{border-left:1px solid #fff4;padding-left:.8em}
+.shopTip b{font:800 italic 1.38em Barlow;color:var(--gold);margin-right:.15em}
 #shop .shopTip svg{width:1.5em;height:1.5em}
 @media(max-aspect-ratio:4/3){
  #shop{font-size:clamp(12px,min(2.1vw,1.36vh),21px);background:linear-gradient(0deg,#070918fd 46%,transparent 87%)}
- .shopTip{display:none}
+ .shopTip{top:2vh;bottom:auto;left:50%;transform:translateX(-50%)}
  .shopPanel{right:50%;width:min(94vw,46em);top:auto;bottom:2vh;max-height:63vh;transform:translateX(50%);animation:none}
 }
 @media(max-width:1100px) and (min-aspect-ratio:4/3), (max-width:490px){
@@ -71,12 +79,22 @@
  .shopHead{padding-bottom:.5em}
  .shopCar{padding-block:.46em}
  #shopParts button{height:3.46em}
- .shopDetail{margin-top:.75em;min-height:4em}
+ .shopDetail{margin-block:.8em}
  #shopStatus{margin-top:.5em}
 }
 @media(max-height:660px) and (aspect-ratio>4/3){
  #shop{font-size:min(1.28vw,2.12vh)}
  #shopParts button{height:3.8em}
- .shopDetail{min-height:4.3em}
+ .shopDetail{margin-block:.85em}
+}
+@media(max-width:490px){
+ #shopTest{font-size:1.23em}
+ .shopTip{gap:.5em;padding-inline:.7em}
+ .shopTip span+span{padding-left:.5em}
+}
+@media(max-height:740px) and (max-aspect-ratio:4/3){
+ .shopPanel{bottom:1vh;max-height:69vh;padding-block:.55em}
+ #shopParts button{height:3.1em}
+ .shopDetail{margin-block:.65em}
 }
 @media(prefers-reduced-motion:reduce){.shopPanel,#shopStatus.confirmed{animation:none}}

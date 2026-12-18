@@ -12,7 +12,7 @@ import {visibility} from './visibility.js'
 import {district,districtIndex,districts,local,circuit} from './route.js'
 import {postprocess} from './post.js'
 import {Race,difficulties,NITRO_RESTART} from './race.js'
-import {createEconomy} from './economy.js'
+import {createEconomy,roadTest} from './economy.js'
 import {createShop} from './shop.js'
 import {Trails,COIN} from './trails.js'
 import {coinField} from './coins.js'
@@ -21,7 +21,7 @@ import {traffic} from './traffic.js'
 import {env} from './weather.js'
 import {lineAt,nowPlaying} from './lyrics.js'
 import {lyricSky,lyricFonts,lyricStyles} from './lyricsky.js'
-import {fleet,swatches,alloys,calipers,finishes,rims,roofs,spoilers,restoreBuilds} from './catalogue.js'
+import {fleet,swatches,alloys,calipers,finishes,rims,roofs,spoilers,restoreBuilds,plateText} from './catalogue.js'
 
 const $=id=>document.getElementById(id)
 const desktop=window.astraDesktop===true && typeof window.ipc?.postMessage==='function'
@@ -89,22 +89,24 @@ const impactPoint=new T.Vector3(),impactDir=new T.Vector3()
 const marks=skidMarks(scene)
 const sky=lyricSky(scene),song=nowPlaying(lyricUI)
 // The desktop app pushes the song Windows reports as playing (Spotify first).
-window.astraNowPlaying=data=>song.feed(data)
-let frameDt=0
+// A Windows poll can still be in flight when lyrics are switched off.
+window.astraNowPlaying=data=>{if(lyric.on)song.feed(data)}
+let frameDt=0,lastPauseDraw=0
 function lyricsFrame(){
+ const preview=dialog==='lyrics'
  let line=null
  if(lyric.on&&song.lines.length){
   const l=lineAt(song.lines,song.time()+lyric.offset)
   if(l)line={key:song.song.key+'#'+l.index,text:l.text,progress:l.progress}
  }
- if(!line&&dialog==='lyrics')line={key:'preview',text:'Your lyrics light up the sky',progress:clock*.3%1.3}
- const show=(dialog==='lyrics'||lyric.on)&&mode!=='garage'&&mode!=='shop'?1:0
- sky.update(frameDt,line,show*(1-env.tunnel.value)*(1-.45*env.rain.value),camera)
+ if(preview&&!line)line={key:'preview',text:'Last light on Horizon Bridge',progress:1}
+ const show=lyric.on&&mode!=='garage'&&mode!=='shop'?1:0
+ sky.update(frameDt,line,preview?1:show*(1-env.tunnel.value)*(1-.45*env.rain.value),camera,preview)
 }
 function lyricUI(){
  const s=song.song,name=s?'“'+s.title+'” by '+s.artist:''
  $('lyricsState').textContent=lyric.on?'On':'Off'
- $('lyricStatus').textContent=!desktop?'Lyrics read the song playing in Spotify through the ASTRA desktop app. Open ASTRA.exe to use them.'
+ $('lyricStatus').textContent=!desktop?'Preview the style here. Open ASTRA.exe to sync lyrics with Spotify.'
   :!lyric.on?'Shows the lyrics of the song playing in Spotify, synced in the sky. Song names are looked up on lrclib.net.'
   :{nothing:'Play a song in Spotify.',off:'Play a song in Spotify.',searching:'Finding lyrics for '+name+'…',synced:'Now playing '+name+'.',
    unsynced:name+' has lyrics, but no timings to sync them.',instrumental:name+' is instrumental.',missing:'No lyrics found for '+name+'.',
@@ -127,7 +129,8 @@ function setLyric(change){
  if(change.on===false)song.feed(null)
  lyricUI()
 }
-let grindClock=0,wreckSide=1,intro=9
+const introDuration=1.9
+let grindClock=0,wreckSide=1,intro=introDuration
 const chaseQ=new T.Quaternion(),introAt=new T.Vector3()
 // Dent the car where it was struck and throw sparks and debris back out of the contact.
 function impact(contact){
@@ -152,6 +155,7 @@ function scrape(dt){
  if(grindClock>.18){grindClock=0;player.damage(impactPoint,impactDir.set(-side,0,0),.12)}
 }
 function resize(){
+ lastPauseDraw=0
  config.reflections=config.quality
  cityStep.detail(config.quality)
  climate.shadows([1024,1536,2048][config.quality])
@@ -168,6 +172,7 @@ function soundIcon(){
 }
 function toggleAudio(){engine.toggle();save('sound',engine.enabled);soundIcon()}
 function menuUI(){
+ lastPauseDraw=0
  const home=mode==='menu',open=!!dialog,garage=mode==='garage'
  const shopping=mode==='shop'
  $('balance').textContent=wallet.balance.toLocaleString('en-US')
@@ -184,12 +189,14 @@ function menuUI(){
  $('hud').hidden=shopping||home||garage||mode==='over'||mode==='wreck'
  $('overlay').hidden=!open
  $('overlay').classList.toggle('finish',dialog==='over')
+ $('overlay').classList.toggle('preview',dialog==='lyrics')
  hud.record.textContent=fmt(best)
  if(!open)return
  const pause=dialog==='pause',over=dialog==='over'
  $('kicker').textContent=over?district(race.finishDistance).name+'  ·  '+fleet[carId].name+'  ·  '+difficulties[level].name:'ASTRA  ·  '+difficulties[level].name
  if(drift)$('kicker').textContent='Drift Mode  ·  '+difficulties[level].name+(over?'  ·  '+district(race.finishDistance).name:'')
  $('title').textContent=$('title').dataset.text={pause:'Paused',controls:'Controls',settings:'Settings',lyrics:'Lyrics',over:'Wrecked'}[dialog]
+ if(dialog==='lyrics')$('kicker').textContent='Sky preview'
  $('keys').hidden=dialog!=='controls'
  $('options').hidden=dialog!=='settings'
  $('lyricOptions').hidden=dialog!=='lyrics'
@@ -204,7 +211,7 @@ function menuUI(){
   $('pausePlace').textContent=district(race.distance).name
   $('pauseDistance').textContent=(race.distance/1000).toFixed(2)+' km'
   $('pauseScore').textContent=fmt(race.points)+' pts'
-  $('pauseCoins').textContent=trails.earned+(trails.earned===1?' coin':' coins')
+  $('pauseCoins').textContent=trails.earned+' coins'
  }
  if(over){
   const r=race,points=r.points,fresh=best>oldBest
@@ -236,6 +243,7 @@ function menuUI(){
  }
 }
 function countUp(el,to){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt(to);return}
  let t0
  const tick=now=>{
   if(dialog!=='over')return
@@ -294,7 +302,7 @@ function home(){
  held.clear()
  mode='menu';dialog=''
  engine.stop()
- showCoins([],race,config.quality)
+ showCoins()
  fx.clear();marks.clear();player.repair()
  race.reset(level,drift)
  viewFilter.update(camera,false)
@@ -314,11 +322,10 @@ function begin(){
  const fresh=mode==='menu'||mode==='garage'
  engine.event(fresh?'start':'retry',race.car.spec.cylinders)
  // From the menu, open on the car and swing in behind it; quick restarts skip this.
- intro=fresh?0:9
- trails.reset(level,Date.now()>>>0)
+ intro=fresh&&config.view!==2?0:introDuration
+ trails.reset(Date.now()>>>0)
  $('runCoins').textContent='0'
  $('coinNotice').textContent=''
- $('coinNotice').classList.remove('complete')
  oldBest=best
  mode='drive';dialog=''
  race.reset(level,drift)
@@ -329,10 +336,20 @@ function begin(){
  $('points').hidden=true
  $('hint').hidden=false
  if(fresh){
-  const n=$('points');n.textContent='GO';n.hidden=false;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop')
+  award('GO')
   shake=.09
  }
  menuUI()
+}
+function award(text,multiplier){
+ const n=$('points')
+ n.textContent=text
+ if(multiplier>1){
+  const mult=document.createElement('strong');mult.textContent='×'+multiplier;n.append(mult)
+ }
+ lastNotice=clock
+ n.hidden=false
+ replay(n,'pop')
 }
 function event(type,a,b,c){
  engine.event(type,a,b)
@@ -349,15 +366,8 @@ function event(type,a,b,c){
  if(type==='driftPass'||type==='near'||type==='overtake')replay(hud.score,'bump')
  if(type==='near'||type==='driftPass')replay($('hud'),'flash')
  if(type==='driftPass'||type==='near'||type==='overtake'&&clock-lastNotice>.93){
-  const n=$('points')
-  n.textContent=(type==='driftPass'?(c?'Tight drift  +':'Drift pass  +'):type==='near'?'Near miss  +':'Overtake  +')+a
-  if(b>1){
-   const mult=document.createElement('strong');mult.textContent='×'+b;n.append(mult)
-  }
-  lastNotice=clock
-  n.hidden=false;n.classList.remove('pop')
-  void n.offsetWidth
-  n.classList.add('pop')
+  const label=type==='driftPass'?(c?'Tight drift':'Drift pass'):type==='near'?'Near miss':'Overtake'
+  award(label+'  +'+a,b)
  }
  if(type==='bump'){shake=Math.max(shake,Math.min(.08,.02+b*.004));impact(c)}
  if(type==='shift'){
@@ -367,7 +377,12 @@ function event(type,a,b,c){
  }
 }
 let currentSector=-1
+// Replacing even identical text nodes invalidates layout in the driving HUD.
+function hudText(el,value){
+ if(el.textContent!==value)el.textContent=value
+}
 function driveUI(){
+ if(!$('points').hidden&&clock-lastNotice>=1.2)$('points').hidden=true
  const sector=districtIndex(race.distance),start=districts[sector]
  if(sector!==currentSector){
   currentSector=sector
@@ -377,11 +392,11 @@ function driveUI(){
  }
  const length=(districts[sector+1]?.at??circuit)-start.at
  $('sectorProgress').style.transform='scaleX('+((local(race.distance)-start.at)/length)+')'
- hud.score.textContent=fmt(race.points)
- hud.best.textContent=fmt(Math.max(best,race.points))
- hud.gear.textContent=race.v<.1?'N':race.gear
- $('km').textContent=Math.round(race.v*3.6).toString().padStart(3,'0')
- $('distance').textContent=(race.distance/1000).toFixed(2)+' KM'
+ hudText(hud.score,fmt(race.points))
+ hudText(hud.best,fmt(Math.max(best,race.points)))
+ hudText(hud.gear,race.v<.1?'N':String(race.gear))
+ hudText($('km'),Math.round(race.v*3.6).toString().padStart(3,'0'))
+ hudText($('distance'),(race.distance/1000).toFixed(2)+' KM')
  $('speed').style.setProperty('--rpm',race.rpm)
  $('rev').classList.toggle('redline',race.rpm>.89)
  $('hud').classList.toggle('boost',race.boost)
@@ -391,34 +406,29 @@ function driveUI(){
   $('nitro').classList.toggle('charging',charging)
   $('nitro').querySelector('span').textContent=charging?'Boost at '+NITRO_RESTART*100+'%':'Nitro'
  }
- hud.amount.textContent=(charging?Math.floor:Math.round)(race.nitro*100)+'%'
- $('streak').hidden=!race.combo
+ hudText(hud.amount,(charging?Math.floor:Math.round)(race.nitro*100)+'%')
+ const streak=$('streak')
+ streak.toggleAttribute('hidden',!race.combo)
  if(race.combo){
-  $('streak').dataset.combo='×'+race.combo
-  $('chainTime').textContent=(Math.ceil(race.comboLeft*10)/10).toFixed(1)+' s'
+  const combo='×'+race.combo
+  if(streak.dataset.combo!==combo)streak.dataset.combo=combo
+  hudText($('chainTime'),(Math.ceil(race.comboLeft*10)/10).toFixed(1)+' s')
   hud.streak.style.transform='scaleX('+race.comboLeft/race.difficulty.combo+')'
  }
  const meter=$('driftMeter')
- meter.hidden=!drift||mode!=='drive'||race.v<14
+ meter.toggleAttribute('hidden',!drift||mode!=='drive'||race.v<14)
  if(!meter.hidden){
   const angle=Math.abs(race.slipAngle)
-  meter.querySelector('b').textContent=Math.round(angle*180/pi)+'°'
+  hudText(meter.querySelector('b'),Math.round(angle*180/pi)+'°')
   meter.classList.toggle('sliding',race.drifting)
-  meter.querySelector('span').textContent=race.drifting?'Drifted  ·  '+Math.floor(race.slideMetres)+' m':race.v<20?'Reach 72 km/h':'Steer + Space to slide'
+  hudText(meter.querySelector('span'),race.drifting?'Drifted  ·  '+Math.floor(race.slideMetres)+' m':race.v<20?'Reach 72 km/h':'Steer + Space to slide')
   meter.querySelector('i').style.transform='scaleX('+race.slipAngle/.64+')'
  }
- $('hint').hidden=keys.gas||race.boost||race.v>14||mode!=='drive'
+ $('hint').toggleAttribute('hidden',keys.gas||race.boost||race.v>14||mode!=='drive')
 }
 const parts=[['finish','Finish',finishes],['wheels','Rims',rims],['alloy','Rim colour',alloys.map(a=>a[0])],
  ['brake','Calipers',calipers.map(a=>a[0])],['roof','Roof',roofs],['wing','Spoiler',spoilers]]
-// 0–100 km/h measured on the real drivetrain, so the garage figure matches the road.
-function measureSprint(id){
- const r=new Race();r.setCar(id,wallet.spec(id));r.traffic.forEach(c=>c.active=false);r.spawnAt=Infinity
- let t=0
- while(r.v<100/3.6&&t<20){r.step(1/120,{gas:true});t+=1/120}
- return t
-}
-const sprint=fleet.map((_,id)=>measureSprint(id))
+const sprint=fleet.map((_,id)=>roadTest(wallet.spec(id),'acceleration'))
 let spin=0,drag=0,dragging=null
 function applyCar(){
  const spec=wallet.spec(carId)
@@ -454,7 +464,18 @@ function buildGarage(){
   row.dataset.key=key
   $('parts').append(row)
  }
- $('plate').oninput=e=>customise('plate',e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g,'').slice(0,8))
+ $('plate').oninput=({target:field})=>{
+  const text=plateText(field.value)
+  if(field.value!==text){
+   const caret=plateText(field.value.slice(0,field.selectionStart)).length
+   field.value=text;field.setSelectionRange(caret,caret)
+  }
+  customise('plate',text)
+ }
+ $('plate').onblur=({target:field})=>{
+  const text=field.value.trim()||fleet[carId].factory.plate
+  if(text!==field.value)customise('plate',text)
+ }
  $('plate').onkeydown=e=>{if(e.code==='Enter'||e.code==='Escape')e.target.blur()}
  $('factory').onclick=()=>{builds[carId]={...fleet[carId].factory};save('builds',builds);applyCar();garageUI()}
  $('prevCar').onclick=()=>pickCar(-1)
@@ -484,7 +505,7 @@ function garageUI(){
  $('carName').textContent=spec.name
  $('carSpec').textContent=spec.engine+'  ·  '+spec.hp+' hp  ·  '+spec.drive
  $('statTop').textContent=Math.round(spec.max*3.6)+' km/h'
- $('statSprint').textContent=sprint[carId].toFixed(1)+' s'
+ $('statSprint').textContent=sprint[carId].toFixed(2)+' s'
  $('statGrip').textContent=Math.round(spec.handling*100)
  bar('barTop',(spec.max-72)/53);bar('barSprint',(5-sprint[carId])/3.2);bar('barGrip',(spec.handling-.78)/.51)
  $('paintName').textContent=swatches.find(s=>s[1]===b.paint)?.[0]??''
@@ -512,48 +533,65 @@ function enterShop(){
  shop.open(carId)
 }
 function garageView(dt){
- if(dragging===null){
+ const editing=document.activeElement===$('plate')
+ if(!editing&&dragging===null){
   if(mode==='shop')shopSpin+=dt*.11
   else spin+=dt*.11
  }
- const aspect=camera.aspect,shop=mode==='shop',tall=shop?aspect<=4/3:aspect<.8,a=shop?shopSpin:spin+drag
+ const aspect=camera.aspect,shop=mode==='shop',tall=shop?aspect<=4/3:aspect<=.8,a=shop?shopSpin:spin+drag
  // Screen spot for the car, in normalised device units, clear of the panel.
- const [cx,cy]=shop?(tall?[0,.64]:[-.46,.02]):tall?[0,.42]:aspect<1.34?[-.47,.02]:[-.33,.02]
+ const [cx,cy]=shop?(tall?[0,.64]:[-.46,.02]):tall?[0,.5]:aspect<1.34?[-.47,.02]:[-.33,.02]
  // Stay inside the barriers (about 9.9 m out) and widen the lens to fit 6.3 m of car.
  const span=shop?(tall?Math.min(1.8,.58/aspect):1.02):tall?2:aspect<1.34?1.02:1.3,r=8.6
- const half=6.3/(span*aspect),fy=Math.max(30,Math.atan(half/r)*360/pi)
- const h=r*Math.tan(fy*pi/360)
- camera.position.set(Math.sin(a)*r,1.75,Math.cos(a)*r)
- const side=-cx*h*aspect
- camera.lookAt(Math.cos(a)*side,.6-cy*h,-Math.sin(a)*side)
- fov(fy)
+ const focus=editing?2.3:r
+ if(editing){
+  // Square up to the actual rear plate, keeping the driver's chosen orbit on return.
+  const rear=fleet[carId].length*.5
+  camera.position.set(0,.6,rear+focus)
+  camera.lookAt(0,.48,rear)
+  const half=Math.max(.64,(tall?1.16:aspect<1.34?2.2:1.75)/aspect)
+  fov(360/pi*Math.atan(half/focus))
+  shiftLens(cx,cy)
+ }else{
+  const half=6.3/(span*aspect),fy=Math.max(30,Math.atan(half/r)*360/pi)
+  const h=r*Math.tan(fy*pi/360)
+  camera.position.set(Math.sin(a)*r,1.75,Math.cos(a)*r)
+  const side=-cx*h*aspect
+  camera.lookAt(Math.cos(a)*side,.6-cy*h,-Math.sin(a)*side)
+  fov(fy)
+ }
  climate.update(0,clock,config.light,config.weather,true)
  precip(race,config,true)
  lyricsFrame()
  reflection.update(camera,0,config.reflections)
- post.draw(scene,camera,0,0,0,clock,false,{focus:r,aperture:1.1})
+ post.draw(scene,camera,0,0,0,clock,false,{focus,aperture:1.1})
+}
+function shiftLens(x,y){
+ camera.projectionMatrix.elements[8]=-x
+ camera.projectionMatrix.elements[9]=-y
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
 }
 function fov(n){
  camera.fov=n
  camera.updateProjectionMatrix()
 }
 function showcase(){
- const a=camera.aspect
+ const a=camera.aspect,preview=dialog==='lyrics',beside=preview&&a>1.2
  const tall=a<=1.3334
- let y=tall?1.59:1.56,z=tall?7.24:6.55
- let x=-3.23+Math.sin(clock*.223)*.108
+ const y=tall?1.59:1.56,z=beside?9:tall?7.24:6.55
+ const x=beside?-.58:-3.23+Math.sin(clock*.223)*.108
  const targetWidth=tall?1.12:Math.min(1.49,1.256+Math.max(0,a-1.88)*.293)
- let fy=targetWidth/a
+ const fy=beside?Math.max(.8,1.36/a):targetWidth/a
  fov(360/pi*Math.atan(fy*.5))
- let dx=tall?.42:.282+(x+3.23)*-.144
- let pitch=tall?fy*.135-.038:-.052
+ const dx=beside?.2*fy*a-x/z:tall?.42:.282+(x+3.23)*-.144
+ const pitch=beside?.101:tall?fy*.135-.038:-.052
  camera.position.set(x,y,z)
  camera.lookAt(x+dx,y+pitch,z-1)
  climate.update(0,clock,config.light,config.weather,true)
  precip(race,config,true)
  lyricsFrame()
  reflection.update(camera,0,config.reflections)
- post.draw(scene,camera,0,0,0,clock,false,{focus:5.55,aperture:1.72})
+ post.draw(scene,camera,0,0,0,clock,false,{focus:5.55,aperture:preview?0:1.72})
 }
 function positionView(dt){
  const r=race,hit=r.crashed?clamp(wreckTime*2.2):0
@@ -594,9 +632,9 @@ function positionView(dt){
  camera.position.set(cx,camY,camZ+boostLevel*.126)
  camera.rotation.order='YXZ'
  camera.rotation.set(pitch+hit*.046,yaw*(r.driftMode?(view===2?.46:.078):view===2?.53:.265),r.roll*.247+hit*r.impactSide*.08)
- if(intro<1.9&&!r.crashed&&view!==2){
+ if(intro<introDuration&&!r.crashed){
   intro+=dt
-  const k=clamp(intro/1.9),e=k*k*(3-2*k),turn=(1-e)*2.3
+  const k=clamp(intro/introDuration),e=k*k*(3-2*k),turn=(1-e)*2.3
   chaseQ.copy(camera.quaternion)
   introAt.copy(camera.position)
   // Low at the front quarter, then round to the chase camera as the car pulls away.
@@ -621,8 +659,7 @@ function positionView(dt){
   camera.rotateZ(-r.impactSide*.055*Math.sin(hit*pi))
   if(camera.aspect>1){
    // Shift the lens instead of yawing it. This keeps the wreck clear of the score column.
-   camera.projectionMatrix.elements[8]=-.49*up
-   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+   shiftLens(.49*up,0)
   }
   else camera.rotateX(-.12*up)
   marks.update(r,player.car.rotation.y,env.wetness.value)
@@ -630,8 +667,7 @@ function positionView(dt){
  climate.update(r.distance,clock,config.light,config.weather)
  precip(race,config,false,player.car.rotation.y)
  viewFilter.update(camera,!r.crashed,r.distance)
- showCoins(r.crashed?[]:trails.items,r,config.quality,r.crashed?[]:trails.pickups,camera.position.z)
- trails.pickups.length=0
+ showCoins(r.crashed?null:trails,r,config.quality,camera.position.z)
  // PlaneGeometry starts at the far end. Keep only rows ahead of the camera.
  surface.road.geometry.setDrawRange(0,r.crashed?Infinity:6*Math.ceil((590+viewFilter.back)/2))
  cityStep(r.distance)
@@ -669,6 +705,8 @@ function bindKeys(){
   el.onchange=()=>{
    config[key]=select?(/^\d+$/.test(el.value)?+el.value:el.value):el.checked
    save(key,config[key])
+   lastPauseDraw=0
+   if(key==='view')intro=introDuration
    if(key==='quality')resize()
    if(['quality','weather','light'].includes(key)){
     reflection.refresh()
@@ -711,6 +749,8 @@ function bindKeys(){
   }
   if(e.altKey||e.ctrlKey||e.metaKey)return
   const k=e.code
+  // Shift doesn't auto-repeat. Remember either key even if W comes second.
+  if(k==='ShiftLeft'||k==='ShiftRight'){held.add(k);return}
   if(mode==='shop'){
    if(k==='Escape'&&!e.repeat)exitShop()
    return
@@ -725,11 +765,11 @@ function bindKeys(){
    if(!e.repeat)chooseLevel(levels[(levels.indexOf(level)+(k==='ArrowRight'?1:2))%3])
    return
   }
-  if(k==='Escape'||k==='KeyP'){
+  if(k==='Escape'||k==='KeyP'&&(mode==='drive'||dialog==='pause')){
    if(!e.repeat){if(dialog)back();else if(mode==='drive')open('pause');else if(mode==='garage')home()}
    return
   }
-  if(k==='KeyR'&&!e.repeat&&mode!=='menu'){begin();return}
+  if(k==='KeyR'&&!e.repeat&&(mode==='drive'||mode==='wreck'||mode==='over'||dialog==='pause')){begin();return}
   if(k==='KeyG'&&!e.repeat&&mode==='over'){$('toGarage').click();return}
   if(k==='Enter'&&document.activeElement?.tagName!=='BUTTON'&&document.activeElement?.tagName!=='SELECT'){
    e.preventDefault()
@@ -739,11 +779,12 @@ function bindKeys(){
   if(dialog)return
   if(mode==='garage'&&!e.repeat&&['ArrowLeft','ArrowRight'].includes(k)){pickCar(k==='ArrowLeft'?-1:1);return}
   if(k==='KeyC'&&!e.repeat&&mode==='drive'){
+   intro=introDuration
    config.view=(config.view+1)%3;save('view',config.view);$('view').value=config.view
    return
   }
   if(k==='Space'&&mode!=='drive')return
-  if(!['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space','ShiftLeft','ShiftRight'].includes(k))return
+  if(!['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space'].includes(k))return
   e.preventDefault()
   if(!e.repeat&&mode==='menu'&&(k==='KeyW'||k==='ArrowUp'))begin()
   if(mode==='drive')held.add(k)
@@ -770,36 +811,44 @@ const lamps=()=>.22+.95*env.night.value+.35*env.tunnel.value+.2*env.rain.value
 function frame(now){
  requestAnimationFrame(frame)
  if(document.hidden){previous=now;return}
- if(mode==='menu'&&now-previous<32)return
- if(mode==='paused'&&now-previous<100)return
+ // The slow showroom orbit can run at menu rate. Track a drag at full speed.
+ const showroom=mode==='menu'||mode==='garage'||mode==='shop'
+ if(showroom&&dragging===null&&now-previous<32)return
  const dt=clamp((now-previous)*.001,0,.084)
  previous=now
  frameDt=dt
- if(mode!=='paused')clock+=dt
- if(mode==='menu'){showcase();return}
+ if(mode==='paused'){
+  // Keep the simulation timestamp current even when the paused image is static.
+  // Only the lyric preview needs continuous updates while a dialog is open.
+  if(lastPauseDraw){
+   if(dialog!=='lyrics'||now-lastPauseDraw<100)return
+   frameDt=(now-lastPauseDraw)*.001
+  }
+  lastPauseDraw=now
+ }else clock+=dt
+ if(mode==='menu'||mode==='garage'&&dialog==='lyrics'){showcase();return}
  if(mode==='garage'||mode==='shop'){garageView(dt);return}
  const running=mode==='drive'
  if(running){
   poll()
-  let prevBoost=race.boost
+  const prevBoost=race.boost,prevHit=trails.lastHit
   accumulator+=dt
   while(accumulator>=1/120){
    race.step(1/120,keys,event)
    if(!race.crashed)trails.update(race)
    accumulator-=1/120
   }
-  for(const p of trails.pickups){
+  const p=trails.lastHit
+  if(p!==prevHit){
    wallet.earn(p.amount)
    $('runCoins').textContent=trails.earned
    $('coinNotice').textContent=(p.drift?'Drift  +':'+')+p.amount
-   $('coinNotice').classList.add('complete')
    replay($('coinNotice'),'paid')
    replay($('runCoins'),'bump')
-   if(mode==='drive')engine.event('coin',5,true)
+   if(mode==='drive')engine.event('coin')
   }
-  if(race.elapsed-trails.lastHit>1.35&&$('coinNotice').textContent){
+  if(p&&race.elapsed-p.time>1.35&&$('coinNotice').textContent){
    $('coinNotice').textContent=''
-   $('coinNotice').classList.remove('complete')
   }
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)
@@ -853,9 +902,9 @@ function frame(now){
  lyricsFrame()
  reflection.update(camera,race.distance,config.reflections)
  // The streaks radiate from the road ahead, so they wait until the start camera has swung behind the car.
- const ahead=view===2?1:clamp(intro/1.9)**3
+ const ahead=clamp(intro/introDuration)**3
  const speed=config.blur?ahead*clamp((race.v-22)/80)**1.23:0
- post.draw(scene,camera,speed,ahead*boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur)
+ post.draw(scene,camera,speed,ahead*boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur&&dialog!=='lyrics')
 }
 applyCar();buildGarage();bindKeys();resize();soundIcon();home()
 post.warm(scene,camera)
@@ -865,7 +914,7 @@ fx.clear();marks.clear()
 const shop=createShop({wallet,onClose:exitShop,
  onPreview:id=>player.configure(id,builds[id]),
  onPurchase:id=>{
-  sprint[id]=measureSprint(id)
+  sprint[id]=roadTest(wallet.spec(id),'acceleration')
   engine.event('install')
  }
 })

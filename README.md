@@ -14,7 +14,7 @@ Choose **Easy**, **Normal** or **Hard** on the main menu with the mouse or left 
 
 Click **Start Race** or hold **W** to launch. The goal is to travel as far as possible on a five-lane expressway that loops from Sunset Bay through bridges, tunnels, downtown and the coast. Avoid the barriers and watch for amber turn signals before traffic changes lanes.
 
-**Garage** on the main menu, or **G** on the results screen, lets you pick one of three cars: the Vesper R supercar, the Caldera GT grand tourer and the Zenith X hybrid hypercar. Each has its own power, top speed and grip. You can change the paint, finish, rims, rim and caliper colours, roof, rear wing and number plate. Drag the car to turn it. Every car remembers its own build.
+**Garage** on the main menu, or **G** on the results screen, lets you pick one of three cars: the Vesper R supercar, the Caldera GT grand tourer and the Zenith X hybrid hypercar. Each has its own power, top speed and grip. You can change the paint, finish, rims, rim and caliper colours, roof, rear wing and number plate. Drag the car to turn it. Select the plate field for a close-up of the rear. Use up to eight letters, numbers, spaces or hyphens. Press Enter to return to your previous view. Every car remembers its own build.
 
 | Action | Keyboard |
 | --- | --- |
@@ -42,13 +42,17 @@ Nitro regenerates while you drive. Passes restore extra nitro, with a larger ref
 
 Gold coins are rare: one lies on the road about every kilometre, with the first one just after the start. Each is worth 5 coins, or 10 if you collect it while drifting. Coins are banked the moment you touch them, so you keep them when you crash.
 
-Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work in both modes; the garage's top speed and 0–100 time include them.
+Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work in both modes.
+
+Use **← / →** to preview a car and **↑ / ↓** to compare parts. Gold prices are within your budget. The figures below the parts show what changes with the next level. Sprint times, stopping distances and full-tank boost times use the same driving simulation as the race, on an empty road.
 
 ## Settings
 
 The gear icon opens the settings: graphics quality, time of day (golden hour, high noon, blue hour or midnight), weather (clear, after rain or rain), camera, camera shake, motion blur, audio and volume. Try **Performance** on slower GPUs. The game pauses when its window loses focus. The browser stores your best score, settings and car builds locally when storage is available.
 
 ## Spotify lyrics
+
+Open **Settings → Spotify lyrics → Customise** to preview the lettering in the sky. You can try the styles in a browser or while a race is paused. A sample line appears when there’s no synced line to show.
 
 In **ASTRA.exe**, open Settings, then **Spotify lyrics → Customise**, and switch on **Show lyrics in the sky**. Play a song in Spotify. ASTRA reads the playing song from Windows, with no Spotify login, and looks up timed lyrics on [lrclib.net](https://lrclib.net). Only the artist, title and length are sent. Each line hangs in the sky ahead and lights up as it is sung. Choose **Neon**, **Skywriting** or **Laser**, plus the font, colour, size and height. If the words run early or late, move **Sync**. If Spotify is closed, ASTRA uses whichever player Windows lists as playing. The browser version of `index.html` cannot read the playing song.
 

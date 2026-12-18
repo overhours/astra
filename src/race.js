@@ -56,7 +56,7 @@ export class Race{
   const cruise=style.speed+this.random()*6-lane*.91
   Object.assign(c,{active:true,lane,target:lane,x:lane*LANE,z,type,...style,
    color:colours[Math.floor(this.random()*colours.length)],speed:cruise,desired:cruise,cruise,
-   cooldown:.89+this.random()*2.1,change:0,duration:0,intent:0,indicator:0,turn:0,
+   cooldown:.89+this.random()*2.1,change:0,duration:0,intent:0,indicator:0,signalAt:0,turn:0,
    driftGap:Infinity,closest:99,passed:false,sounded:false,braking:false,wx:0,bumped:0})
   return c
  }
@@ -97,7 +97,8 @@ export class Race{
    const dir=this.random()>.5?1:-1
    if(speed<c.cruise-1||this.random()<this.difficulty.merge)for(const d of [dir,-dir]){
     if(!this.safe(c,c.lane+d))continue
-    c.target=c.lane+d;c.intent=this.difficulty.warning;c.indicator=d;break
+    c.target=c.lane+d;c.intent=this.difficulty.warning
+    c.indicator=d;c.signalAt=this.elapsed;break
    }
    c.cooldown=.93
   }

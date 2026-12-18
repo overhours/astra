@@ -42,7 +42,7 @@ export class Engine{
     channel[i]=(seed/2147483648-1)*scale
    }
   }
-  // Short, inharmonic metal ring. Vary playback pitch up the five-note trail.
+  // Short, inharmonic metal ring shared by pickups and installations.
   const ring=this.samples.coin=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.34),ctx.sampleRate)
   const samples=ring.getChannelData(0)
   for(let i=0;i<samples.length;i++){
@@ -124,9 +124,8 @@ export class Engine{
   if(!this.ctx||!this.enabled)return
   const p=(...args)=>this.play(...args)
   if(type==='coin'){
-   const pitch=[1,1.122,1.26,1.498,1.888][a-1]
-   p('coin',.28,pitch)
-   if(b)p('coin',.21,2,0,.075)
+   p('coin',.28,1.888)
+   p('coin',.21,2,0,.075)
   }else if(type==='install'){
    p('latch',.37,.84)
    p('coin',.22,1.26,0,.09)

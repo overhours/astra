@@ -2,7 +2,7 @@ import * as T from 'three'
 import {paint,basic,canvasMap,pi,randomSeed} from './geometry.js'
 import {automotive} from './reflections.js'
 import {env} from './weather.js'
-import {calipers,alloys} from './catalogue.js'
+import {calipers,alloys,plateText} from './catalogue.js'
 
 const both={side:T.DoubleSide}
 const mat=(color,metal,rough,gloss=0)=>{
@@ -120,7 +120,7 @@ function plates(){
  function apply(label){
   if(last===label)return
   last=label
-  const text=String(label||'ASTRA').trim().toUpperCase().replace(/[^A-Z0-9 -]/g,'').slice(0,8)
+  const text=plateText(label||'').trim()
   c.fillStyle='#0c0d16';c.fillRect(0,0,640,224)
   c.strokeStyle='#aba8ae';c.lineWidth=3.8;c.beginPath();c.roundRect(8,8,624,208,16);c.stroke()
   c.textAlign='center';c.textBaseline='alphabetic'

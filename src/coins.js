@@ -56,48 +56,38 @@ export function coinField(scene){
   group.flush()
   return group
  }
- const coins=pool(...medallion(),96)
+ const coins=pool(...medallion(),1)
  const halo=basic(0xffac23,{map:glowTexture,blending:T.AdditiveBlending,
   transparent:true,depthWrite:false,side:T.DoubleSide,opacity:.53})
  halo.forceSinglePass=true
  const poolLight=new T.Group()
  mesh(poolLight,new T.PlaneGeometry(2.84,2.84),halo,0,1,0)
  mesh(poolLight,new T.PlaneGeometry(1.94,3.3),halo,0,.046,0).rotation.x=-pi/2
- const lights=batch(scene,pack(poolLight),96)
+ const lights=batch(scene,pack(poolLight),1)
  bend(halo,true);lights.flush()
  const spark=basic(0xffcd4c,{blending:T.AdditiveBlending,transparent:true,depthWrite:false})
  spark.color.multiplyScalar(3)
- const particles=pool(new T.OctahedronGeometry(.046),spark,128)
- const bursts=Array(8).fill(null)
- let cursor=0,last=0
- return function update(items,race,quality,pickups=[],eye=6){
-  const time=race.elapsed
-  if(time<last||(!items.length&&!pickups.length))bursts.fill(null)
-  last=time
-  let count=0
-  for(const {x,z} of items){
-   if(z<= -200||z>12)continue
-   if(count++===96)break
+ const particles=pool(new T.OctahedronGeometry(.046),spark,16)
+ return function update(trails,race,quality,eye=6){
+  const coin=trails?.coin,b=trails?.lastHit
+  if(coin){
+   const {x,z}=coin
    // Swing instead of spinning edge-on so the emblem stays legible at speed.
-   const phase=time*2.9+x*.33+z*.016
+   const phase=race.elapsed*2.9+x*.33+z*.016
    const y=.88+.094*Math.sin(phase)
    const scale=Math.min(1,(200+z)*.06)
    coins.add(transform(x,y,z,scale,.81*Math.sin(phase*.74)))
    if(quality||z> -96)lights.add(transform(x,0,z,scale))
   }
-  for(const p of pickups)bursts[cursor++%bursts.length]=p
-  const n=quality?16:8
-  for(const b of bursts){
-   if(!b)continue
-   const t=time-b.time
-   if(t>=.4)continue
+  if(b&&race.elapsed-b.time<.4){
+   const t=race.elapsed-b.time
    // Fragments inherit part of the car's velocity, then fall behind as the
    // slipstream slows them. Fade before they can cross the camera lens.
    const travel=(1-Math.exp(-3*t))/3
    const z=race.distance-b.at-b.speed*.7*travel
    const fade=(1-t/.4)*Math.min(1,(eye-z-1.4)*.5)
-   if(fade<=0)continue
-   for(let i=0;i<n;i++){
+   const n=quality?16:8
+   for(let i=0;fade>0&&i<n;i++){
     const a=i*2.4+b.at,v=6+i%5
     particles.add(transform(b.x+Math.cos(a)*v*travel,.88+(3+.66*v*Math.sin(a))*t-4.9*t*t,
      z+travel*3*Math.sin(3.7*i),fade*.63,a+13*t,fade,fade*1.6))

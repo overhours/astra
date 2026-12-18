@@ -40,7 +40,15 @@ export function skidMarks(scene){
    history[k++]=r.x+c*x+s*z
    history[k++]=r.distance+s*x-c*z
   }
-  const count=Math.min(n,capacity)
+  const stored=Math.min(n,capacity)
+  let count=stored
+  if(!r.crashed){
+   // Only rebuild contacts near the chase camera, plus four rows for the
+   // fade. Keep the full ring for the orbiting camera after an impact.
+   count=1
+   while(count<stored&&r.distance-history[(n-count)%capacity*8+1]<17)count++
+   count=Math.min(count+4,stored)
+  }
   if(count<2)return
   let used=0
   for(let i=1;i<count;i++){
@@ -49,18 +57,25 @@ export function skidMarks(scene){
    const end=i*24
    for(let j=end-wheels*12;j<end;j++)g.index.array[used++]=faces[j]
   }
-  g.index.needsUpdate=true
-  for(let i=0;i<count;i++)for(let w=0;w<4;w++){
-   const index=j=>((n-count+j)%capacity)*8+w*2
-   const prev=index(Math.max(0,i-1)),next=index(Math.min(count-1,i+1)),p=index(i)
-   const dx=history[next]-history[prev],dz=history[prev+1]-history[next+1]
-   const width=.148/Math.max(.01,Math.hypot(dx,dz))
-   const z=r.distance-history[p+1],x=history[p]+centerAt(z),y=gradeAt(z)+.006,j=i*8+w*2
-   pos.setXYZ(j,x-width*dz,y,z+width*dx)
-   pos.setXYZ(j+1,x+width*dz,y,z-width*dx)
+  g.setDrawRange(0,used)
+  marks.visible=used>0
+  if(!used)return
+  for(let i=0;i<count;i++){
+   const row=(n-count+i)%capacity
+   const before=(n-count+Math.max(0,i-1))%capacity,after=(n-count+Math.min(count-1,i+1))%capacity
+   // A drift paints only the rear axle. A wreck can leave all four tracks.
+   for(let w=4-ink[row]*2;w<4;w++){
+    const prev=before*8+w*2,next=after*8+w*2,p=row*8+w*2
+    const dx=history[next]-history[prev],dz=history[prev+1]-history[next+1]
+    const width=.148/Math.max(.01,Math.hypot(dx,dz))
+    const z=r.distance-history[p+1],x=history[p]+centerAt(z),y=gradeAt(z)+.006,j=i*8+w*2
+    pos.setXYZ(j,x-width*dz,y,z+width*dx)
+    pos.setXYZ(j+1,x+width*dz,y,z-width*dx)
+   }
   }
-  pos.needsUpdate=true;g.setDrawRange(0,used)
-  mat.uniforms.strength.value=.65-.37*wet;marks.visible=true
+  g.index.clearUpdateRanges();g.index.addUpdateRange(0,used);g.index.needsUpdate=true
+  pos.clearUpdateRanges();pos.addUpdateRange(0,count*24);pos.needsUpdate=true
+  mat.uniforms.strength.value=.65-.37*wet
  }
  // All three vertices coincide until the first tyre contacts are written.
  function prime(){marks.visible=true;g.setDrawRange(0,3)}

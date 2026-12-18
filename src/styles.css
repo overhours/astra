@@ -170,6 +170,23 @@ input[type=range]{width:45%;accent-color:var(--red);cursor:pointer}
 input[type=color]{appearance:none;width:1.9em;height:1.55em;padding:0;border:1px solid #ffffff60;background:none;cursor:pointer;transform:skewX(-13deg)}
 input[type=color]::-webkit-color-swatch-wrapper{padding:2px}input[type=color]::-webkit-color-swatch{border:0}
 #lyricStatus{margin:.2em 0 .6em}
+/* Keep the selected sky treatment visible while changing it. */
+main:has(#overlay.preview) :is(#menu,#shading,#record,footer,#hud){display:none}
+#overlay.preview{place-items:center end;backdrop-filter:none;background:linear-gradient(100deg,#08051a24 45%,#0a071ac4)}
+.preview #modal{width:min(37vw,520px);margin:2vh 3.5vw 2vh 0;--unit:min(1.17vw,2.04vh,16px);padding:1.4em 1.85em}
+.preview #kicker,.preview #modal h1{text-align:left}
+.preview #modal h1{font-size:3em;margin:.13em 0 .35em}
+.preview #lyricStatus{overflow-wrap:anywhere;font-size:.92em}
+.preview .dialogActions{margin-top:1.25em}
+.preview #modal #ok{width:95%}
+@media(max-aspect-ratio:6/5){
+ #overlay.preview{place-items:end center;background:linear-gradient(transparent 22%,#09061bd9 72%)}
+ .preview #modal{margin:0 0 2vh;width:min(94vw,500px);max-height:66vh;overflow:auto;--unit:clamp(12px,min(3.6vw,1.6vh),16px);padding:1.1em 1.35em;scrollbar-width:thin}
+ .preview #modal p{padding:.4em .2em}
+ .preview #modal h1{font-size:2.3em}
+ .preview #modal #lyricStatus{margin:.5em 0;padding:.55em .8em}
+ .preview #lyricColors{gap:.34em}
+}
 output{color:#ff7b8b;margin-left:.5em}
 #final{font:800 italic 4.4em/.99 Barlow;font-variant-numeric:tabular-nums;text-shadow:0 0 34px #ff253f70}
 #bestLabel{font-size:.9em;letter-spacing:.16em;text-transform:uppercase;margin:.8em auto 0;width:max-content;padding:.3em .9em;color:#ddd9e4}
@@ -182,7 +199,7 @@ output{color:#ff7b8b;margin-left:.5em}
 .stats b{display:block;font:800 italic 2.1em Barlow;margin-bottom:.11em;color:#fff}
 
 /* Garage */
-#garage{position:absolute;right:4.5vw;top:12vh;width:min(27vw,500px);max-height:84vh;overflow:auto;padding:1.4em 1.7em 1em;font-size:min(.92vw,15px,1.62vh);backdrop-filter:blur(12px);animation:appear .3s both;scrollbar-width:thin;scrollbar-color:#ffffff50 transparent}
+#garage{position:absolute;right:4.5vw;top:12vh;width:min(27vw,500px);max-height:85vh;overflow:auto;padding:1.4em 1.7em 1em;font-size:min(.92vw,15px,1.62vh);backdrop-filter:blur(12px);animation:appear .3s both;scrollbar-width:thin;scrollbar-color:#ffffff50 transparent}
 #garage::before{left:1.7em;top:0}
 #garage button{font-size:1em}
 #garage small{font-size:.82em}
@@ -200,8 +217,8 @@ output{color:#ff7b8b;margin-left:.5em}
 .bar i{display:block;height:100%;background:var(--red);box-shadow:0 0 10px #ff253f80;transition:width .3s}
 .head{display:flex;justify-content:space-between;letter-spacing:.19em}
 .head span{color:#d7d2dd;letter-spacing:.08em}
-#paints{display:grid;grid-template-columns:repeat(8,1fr);gap:.5em;margin:.7em 0 .9em}
-#paints button{aspect-ratio:1;border-radius:50%;border:2px solid #ffffff40;transition:transform .12s}
+#paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5em;margin:.7em 0 .9em}
+#paints button{justify-self:center;width:min(100%,4.6vh);aspect-ratio:1;border-radius:50%;border:2px solid #ffffff40;transition:transform .12s}
 #paints button::before,#paints button::after{display:none}
 #paints button:hover{transform:scale(1.12)}
 #paints button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--red),0 0 14px #ff253f90}
@@ -252,7 +269,26 @@ output{color:#ff7b8b;margin-left:.5em}
  nav button{width:9vw;height:9vw;font-size:3.2vw}
  #record svg{width:6vw;height:6vw}
  #record b{font-size:5vw}small{font-size:2.5vw}
- #garage{left:5vw;right:5vw;width:auto;top:auto;bottom:3vh;max-height:50vh;font-size:2.3vw}
+ #garage{left:4vw;right:4vw;width:auto;top:auto;bottom:2vh;max-height:55vh;font-size:min(2.85vw,1.4vh,16px);padding:1em 1.4em}
+ #carName{font-size:2.25em}
+ .bars,#parts{display:grid;gap:0 1.2em}
+ .bars{grid-template-columns:repeat(3,1fr);margin:.65em 0}
+ .bars p{flex-direction:column;gap:.18em}
+ .bars b{margin:0;font-size:1.2em}
+ .bar{flex:none;width:88%}
+ #paints{margin:.45em 0 .6em}
+ #parts{grid-template-columns:repeat(2,1fr)}
+ #parts p{display:grid;grid-template-columns:auto 1fr auto;gap:.1em;text-align:center;padding:.38em 0}
+ #parts p>span,#parts b{grid-column:2;width:auto;letter-spacing:0}
+ #parts p>span{font-size:.84em;color:#d7d2dd}
+ #parts button{grid-row:1/3}
+ #parts button:last-child{grid-column:3}
+ #plate{margin-right:0}
+ #garage .dialogActions{margin-top:.8em}
+ #factory{margin-top:.8em}
+}
+@media(min-aspect-ratio:3/5) and (max-aspect-ratio:4/5){
+ #paints{grid-template-columns:repeat(16,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
 
@@ -306,6 +342,9 @@ output{color:#ff7b8b;margin-left:.5em}
 @media (max-aspect-ratio:1/1){
  #overlay.finish{place-items:end center;background:linear-gradient(0deg,#08031af5 0%,#0b0619e0 58%,#0b061900 85%)}
  .finish #modal{width:88vw;margin:0 0 10vh;--unit:min(3.2vw,1.7vh)}
+ .finish #modal h1{font-size:min(7.6em,20vw)}
+ .finish #modal .dialogActions button{gap:.4em;padding-inline:.2em}
+ .finish #modal .dialogActions #quit{flex:1.2}
 }
 @media (prefers-reduced-motion:reduce){#overlay.finish::before,#overlay.finish::after,.finish *{animation:none!important}}
 
@@ -370,9 +409,8 @@ output{color:#ff7b8b;margin-left:.5em}
 #runWallet{display:flex;align-items:center;gap:.52em;margin-top:.45em;padding-top:.35em;border-top:1px solid #fff3;font:800 italic 1.17em Barlow;letter-spacing:.05em;color:#ffde86;text-transform:uppercase;text-shadow:0 1px 5px #0d0619}
 #runCoins{font-size:1.26em}
 #runCoins.bump{animation:bump .29s ease-out}
-#coinNotice{position:absolute;left:100%;white-space:nowrap;opacity:0;background:#0c0c20bc;padding:.16em .62em;clip-path:polygon(.32em 0,100% 0,calc(100% - .32em) 100%,0 100%)}
+#coinNotice{position:absolute;left:100%;white-space:nowrap;opacity:0;background:linear-gradient(105deg,#ffe594,#ffb831);padding:.23em .7em;color:#2b1606;text-shadow:none;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
 #coinNotice:empty{display:none}
-#coinNotice.complete{background:linear-gradient(105deg,#ffe594,#ffb831);padding:.23em .7em;color:#2b1606;text-shadow:none;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
 #coinNotice.paid{animation:coinCredit 1.32s ease-out}
 @keyframes coinCredit{0%{opacity:0;transform:translateY(.5em)}12%,74%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-.55em)}}
 #modal #payout{width:100%;padding:.66em 1.1em;gap:.69em;font-size:1.05em;color:#ffda77;margin-top:.65em;letter-spacing:.075em;animation:rise .35s .92s both}
@@ -394,4 +432,5 @@ output{color:#ff7b8b;margin-left:.5em}
  #ride small{font-size:2vw}
  #ride b{font-size:3.4vw}
 }
-@media(prefers-reduced-motion:reduce){#coinNotice.paid:not(:empty){animation:none;opacity:1}}
+main:has(#overlay:not([hidden])) #hud :is(#points,#coinNotice){animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#points.pop,#coinNotice.paid:not(:empty){animation:none;opacity:1}}

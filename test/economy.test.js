@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createEconomy,MAX_LEVEL,upgrades} from '../src/economy.js'
+import {createEconomy,MAX_LEVEL,upgrades,roadTest} from '../src/economy.js'
 import {fleet} from '../src/catalogue.js'
 import {Race} from '../src/race.js'
 
@@ -51,6 +51,20 @@ function drive(id,spec,seconds,keys,v=0,drift=false){
  for(let i=0;i<120*seconds;i++)race.step(1/120,keys)
  return race
 }
+
+test('shop measurements improve at every level and match the installed part',()=>{
+ const wallet=profile()()
+ wallet.earn(10000)
+ for(const id of fleet.keys())for(const {key} of upgrades){
+  for(let level=0;level<MAX_LEVEL;level++){
+   const before=roadTest(wallet.spec(id),key)
+   const after=roadTest(wallet.spec(id,key),key)
+   assert.ok(key==='acceleration'||key==='brakes'?after<before:after>before,key)
+   wallet.buy(id,key)
+   assert.equal(roadTest(wallet.spec(id),key),after)
+  }
+ }
+})
 
 test('every car can reach the purchased speed, retain redline and cap all five tiers',()=>{
  const wallet=profile()()

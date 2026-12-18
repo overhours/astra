@@ -28,13 +28,13 @@ export function lineAt(lines,time){
 export const cleanTitle=title=>String(title).replace(/\s*[-–]\s*(?:\d{4}\s+)?(?:remaster|live|radio|mono|stereo|single|edit|version|from ).*$/i,'')
  .replace(/\s*[([](?:feat|ft|with|remaster|live|radio|explicit|clean)[^)\]]*[)\]]/gi,'').trim()
 
-const ask=url=>fetch(url).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(new Error('LRCLIB '+r.status)))
+const ask=(url,signal)=>fetch(url,{signal}).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(new Error('LRCLIB '+r.status)))
 
-export async function findLyrics(artist,title,duration){
+export async function findLyrics(artist,title,duration,signal){
  const q=(o)=>Object.entries(o).filter(([,v])=>v).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')
- const exact=await ask('https://lrclib.net/api/get?'+q({artist_name:artist,track_name:title,duration:duration>0?Math.round(duration):0}))
- if(exact?.syncedLyrics)return exact
- const found=await ask('https://lrclib.net/api/search?'+q({track_name:cleanTitle(title),artist_name:artist.split(/,|&| feat/i)[0].trim()}))||[]
+ const exact=await ask('https://lrclib.net/api/get?'+q({artist_name:artist,track_name:title,duration:duration>0?Math.round(duration):0}),signal)
+ if(exact?.syncedLyrics||signal?.aborted)return exact
+ const found=await ask('https://lrclib.net/api/search?'+q({track_name:cleanTitle(title),artist_name:artist.split(/,|&| feat/i)[0].trim()}),signal)||[]
  const synced=found.filter(s=>s.syncedLyrics)
  synced.sort((a,b)=>Math.abs(a.duration-duration)-Math.abs(b.duration-duration))
  return synced[0]||exact||found[0]||null
@@ -43,41 +43,48 @@ export async function findLyrics(artist,title,duration){
 // Keeps a smooth song clock between the desktop app's updates and fetches lyrics on each new song.
 export function nowPlaying(onChange){
  const cache=new Map()
+ let request
  const state={song:null,lines:[],status:'off',playing:false,position:0,at:0,
   time(now=performance.now()){return state.position+(state.playing?(now-state.at)/1000:0)},
   feed(data,now=performance.now()){
    if(!data||!data.title){
-    if(state.song){state.song=null;state.lines=[]}
+    if(state.status==='nothing')return
+    request?.abort()
+    state.song=null;state.lines=[];state.playing=false;state.position=0;state.at=now
     state.status='nothing';onChange?.();return
    }
-   state.playing=!!data.playing
    const key=data.artist+'\n'+data.title
-   if(key!==state.song?.key){
+   const changed=key!==state.song?.key,playing=!!data.playing
+   // Smooth polling jitter only during uninterrupted playback. Pause and
+   // resume report the actual playhead, even when the change is under 0.6 s.
+   const predicted=state.time(now),drift=data.position-predicted
+   state.position=!changed&&playing&&state.playing&&Math.abs(drift)<=.6?predicted+drift*.25:data.position
+   state.at=now;state.playing=playing
+   if(changed){
+    request?.abort()
     state.song={key,artist:data.artist,title:data.title,duration:data.duration}
-    state.lines=[];state.position=data.position;state.at=now
+    state.lines=[]
     load(state.song)
    }
-   else{
-    // Small differences are update jitter; snap only on a real seek.
-    const drift=data.position-state.time(now)
-    if(Math.abs(drift)>.6){state.position=data.position;state.at=now}
-    else{state.position=state.time(now)+drift*.25;state.at=now}
-   }
-   onChange?.()
   }
  }
  async function load(song){
   state.status='searching';onChange?.()
   try{
-   if(!cache.has(song.key))cache.set(song.key,await findLyrics(song.artist,song.title,song.duration))
-   if(state.song!==song)return
+   if(!cache.has(song.key)){
+    request=new AbortController()
+    const result=await findLyrics(song.artist,song.title,song.duration,request.signal)
+    if(state.song!==song)return
+    cache.set(song.key,result)
+   }
    const hit=cache.get(song.key)
    state.lines=hit?.syncedLyrics?parseLRC(hit.syncedLyrics):[]
    state.status=hit?.syncedLyrics?'synced':hit?.instrumental?'instrumental':hit?'unsynced':'missing'
   }catch{
-   cache.delete(song.key)
-   if(state.song===song)state.status='offline'
+   if(state.song!==song)return
+   state.status='offline'
   }
+  request=null
   onChange?.()
  }
  return state

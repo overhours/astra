@@ -1,5 +1,6 @@
 import {fleet} from './catalogue.js'
-import {upgrades,MAX_LEVEL} from './economy.js'
+import {upgrades,MAX_LEVEL,roadTest} from './economy.js'
+import {COIN} from './trails.js'
 
 const icons={
  speed:'M4 21a10 10 0 1 1 16 0H4Zm8-5 6-8M5 14h2m3-7 .5 2M17 14h2',
@@ -44,7 +45,8 @@ export function createShop({wallet,onClose,onPurchase,onPreview}){
      </button>`).join('')}
    </div>
    <div class="shopDetail">
-    <small id="shopLevel"></small><p id="shopDesc"></p>
+    <div><small id="shopLevel"></small><p id="shopDesc"></p></div>
+    <strong id="shopTest"></strong>
    </div>
    <div class="shopActions">
     <button id="shopBack">Back <kbd>Esc</kbd></button>
@@ -52,7 +54,7 @@ export function createShop({wallet,onClose,onPurchase,onPreview}){
    </div>
    <div id="shopStatus" role="status"></div>
   </div>
-  <div class="shopTip">${coin} Collect all five coins in a trail for a bonus.</div>`
+  <div class="shopTip">${coin}<span><b>+${COIN}</b> per pickup</span><span><b>+${2*COIN}</b> while drifting</span></div>`
  document.querySelector('main').append(root)
  const el=id=>root.querySelector('#shop'+id)
  const choices=[...el('Parts').children],buy=el('Buy')
@@ -69,7 +71,9 @@ export function createShop({wallet,onClose,onPurchase,onPreview}){
    button.tabIndex=active?0:-1
    button.setAttribute('aria-pressed',String(active))
    const current=stat(part,spec,level)
-   const next=full?'':stat(part,wallet.spec(id,part.key),level+1)
+   const preview=full?null:wallet.spec(id,part.key)
+   const next=full?'':stat(part,preview,level+1)
+   button.classList.toggle('short',!full&&price>wallet.balance)
    button.querySelector('.shopStat').innerHTML=current+(full?'':'<em> → '+next+'</em>')
    button.querySelector('.shopCost').innerHTML=full?'Max':money(price)
    button.querySelectorAll('.shopBars i').forEach((bar,i)=>{
@@ -77,7 +81,10 @@ export function createShop({wallet,onClose,onPurchase,onPreview}){
    })
    if(!active)return
    el('Level').textContent=part.name+'   /   Level '+level+' of '+MAX_LEVEL
-   el('Desc').textContent=part.description
+   el('Desc').textContent=part.metric
+   const digits=part.unit==='s'?2:part.unit==='m'?1:0
+   const measure=car=>roadTest(car,part.key).toFixed(digits)
+   el('Test').innerHTML=measure(spec)+(full?'':' <em>→ '+measure(preview)+'</em>')+' '+part.unit
    buy.disabled=full||price>wallet.balance
    buy.innerHTML=full?'Fully upgraded':buy.disabled?'Need '+money(price-wallet.balance)+' more':'Install for '+money(price)
   })

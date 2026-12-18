@@ -44,6 +44,7 @@ try{
    const t=i/20
    if(i===0)e.event('start',10)
    if(i===46)e.event('shift',2,true)
+   if(i===57)e.event('coin')
    if(i===68)e.event('passby',-3,27)
    if(i===90)e.event('crash',1,{force:36})
    if(i===99)e.event('bump',-2,12)
