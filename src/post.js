@@ -222,7 +222,7 @@ const combine=`
    color+=vec3(1.,.494,.211)*beam*scatter*(.057+.082*smoothstep(4.,55.,z));
   }
   color+=length(drop)*mix(vec3(1.,1.,1.),vec3(.187,.252,.49),night);
-  color+=boost*vec3(.016,.114,.29)*mask*mask*(.25+.88*pow(hash(vec2(floor(atan(dp.y,dp.x)*520.),floor(t*28.))),3.));
+  // No painted speed lines on nitro: the radial blur above is what a camera would actually record.
   color+=impact*vec3(.774,.071,.014)*rad;
   color*=1.-vignette*smoothstep(.04,.74,length(v-.5))*.377;
   color=grade(color);
