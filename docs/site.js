@@ -77,9 +77,9 @@ hour.addEventListener('input',wipe);wipe()
 
 // Garage
 const cars=[
- ['vesper','Red','Vesper R','5.2 L V10',782,360,396],
- ['caldera','Blue','Caldera GT','6.3 L V8',694,342,378],
- ['zenith','Orange','Zenith X','3.8 L V6 hybrid',1016,390,432]
+ ['vesper','Red','Vesper R','5.2 L V10 · All-wheel drive',782,360,396],
+ ['caldera','Blue','Caldera GT','6.3 L V8 · Rear-wheel drive',694,342,378],
+ ['zenith','Orange','Zenith X','3.8 L V6 hybrid · All-wheel drive',1016,390,432]
 ]
 function pick(i){
  const [file,paint,name,engine,hp,topSpeed,nitro]=cars[i]
@@ -88,7 +88,7 @@ function pick(i){
  img.classList.add('out')
  setTimeout(()=>{img.src='assets/'+file+'.webp';img.alt=paint+' '+name;img.classList.remove('out')},calm?0:180)
  $('#carName').textContent=name
- $('#engine').textContent=engine+' · All-wheel drive'
+ $('#engine').textContent=engine
  $('#hp').textContent=hp+' hp';$('#top').textContent=topSpeed+' km/h';$('#nitro').textContent=nitro+' km/h'
  $('#barHp').style.width=hp/1016*100+'%'
  $('#barTop').style.width=topSpeed/432*100+'%'
@@ -105,3 +105,24 @@ new IntersectionObserver(([e])=>{
  $('#runTime').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('#runDist').textContent=(furthest/1000).toFixed(2)+' km'
 },{threshold:.4}).observe($('#finish'))
+
+// Build bay: load the game's car builder only when the section is close, then tie the build to scroll.
+const section=$('#build'),steps=all('#steps li')
+let scene=null
+function buildProgress(){
+ const r=section.getBoundingClientRect()
+ return Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)))
+}
+function buildFrame(){
+ const p=calm?1:buildProgress()
+ scene?.set(p)
+ steps.forEach(li=>li.classList.toggle('done',p>=+li.dataset.at))
+}
+new IntersectionObserver(([e])=>{
+ if(!e.isIntersecting||scene)return
+ scene={set(){}}
+ import('./assembly.js').then(({bay})=>{scene=bay($('#bay'));buildFrame()}).catch(()=>section.classList.add('failed'))
+},{rootMargin:'100% 0px'}).observe(section)
+addEventListener('scroll',buildFrame,{passive:true})
+addEventListener('resize',()=>{scene?.resize?.();buildFrame()})
+buildFrame()

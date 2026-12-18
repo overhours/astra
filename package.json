@@ -8,7 +8,8 @@
     "build:app": "node desktop/package.mjs",
     "test:audio": "node test/audio.mjs",
     "test:browser": "node build.mjs .test/preview.html && node test/browser.mjs && node test/drive.mjs && node test/drift.mjs",
-    "inspect": "node test/inspect.mjs"
+    "inspect": "node test/inspect.mjs",
+    "build:site": "esbuild src/assembly.js --bundle --minify --format=esm --outfile=docs/assembly.js"
   },
   "keywords": [],
   "author": "",
