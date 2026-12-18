@@ -254,7 +254,7 @@ output{color:#ff7b8b;margin-left:.5em}
 #overlay.finish::before{top:0;box-shadow:0 1px 0 #ff253f40}
 #overlay.finish::after{bottom:0;box-shadow:0 -1px 0 #ff253f40;--from:100%}
 @keyframes letterbox{from{transform:translateY(var(--from,-100%))}}
-.finish #modal{background:none;border:0;box-shadow:none;text-align:left;width:min(46vw,640px);margin:0 0 0 7vw;padding:0;--unit:min(1.45vw,1.95vh);font-size:var(--unit);animation:none}
+.finish #modal{background:none;border:0;box-shadow:none;text-align:left;width:min(46vw,640px);margin:0 0 0 7vw;padding:0;--unit:min(1.4vw,1.70vh,18px);font-size:var(--unit);animation:none}
 .finish #modal::before{left:0;top:-1.5em;width:9em;animation:bar .5s .1s both;transform-origin:left}
 @keyframes bar{from{transform:skewX(-24deg) scaleX(0)}}
 .finish #kicker{display:block;letter-spacing:.3em;animation:sweepIn .5s .15s both}
@@ -285,11 +285,11 @@ output{color:#ff7b8b;margin-left:.5em}
 #breakdown em{font-style:italic;color:#fff;margin-left:.7em;letter-spacing:.05em}
 #breakdown b{font:800 italic 1.35em Barlow;color:#fff;font-variant-numeric:tabular-nums}
 #breakdown b::before{content:'+';color:var(--red);margin-right:.15em}
-.finish .stats{grid-template-columns:repeat(3,1fr);margin:1.5em 0 0;gap:.8em}
+.finish .stats{grid-template-columns:repeat(3,1fr);margin:1em 0 0;gap:.8em}
 .finish .stats div{text-align:center;font-size:.8em}
 .finish .stats div:nth-child(1){animation-delay:1.05s}.finish .stats div:nth-child(2){animation-delay:1.12s}.finish .stats div:nth-child(3){animation-delay:1.19s}
 .finish .stats b{font-size:2.2em}
-.finish .dialogActions{justify-content:flex-start;margin-top:2em;gap:.8em;animation:rise .4s 1.25s both}
+.finish .dialogActions{justify-content:flex-start;margin-top:1.25em;gap:.8em;animation:rise .4s 1.25s both}
 .finish .dialogActions button{width:auto;flex:1;white-space:nowrap;padding:1.05em .5em;font-size:1em;display:flex;align-items:center;justify-content:center;gap:.7em}
 .finish #ok{flex:1.5}
 .finish #toGarage{display:flex}
@@ -299,3 +299,83 @@ output{color:#ff7b8b;margin-left:.5em}
  .finish #modal{width:88vw;margin:0 0 10vh;--unit:min(3.2vw,1.7vh)}
 }
 @media (prefers-reduced-motion:reduce){#overlay.finish::before,#overlay.finish::after,.finish *{animation:none!important}}
+
+/* Race selection */
+#modes{gap:2%;margin-top:1.6vw}
+#modes button{height:4.35em;text-align:left;justify-content:flex-start;padding-left:1.55em;gap:1em}
+#modes svg{width:2em;height:2em}
+#modes span{display:grid;gap:.22em}
+#modes small{font:600 .76em Barlow;letter-spacing:.075em;color:#d3d4e1}
+#modes button::before,.actions button:not(.primary)::before,nav button::before{
+ background:linear-gradient(115deg,#1b1b2ce8,#090a15cc);border:1px solid #ffffff54
+}
+#modes [data-mode=highway]{--accent:#ff3650;--wash:#951533d9}
+#modes [data-mode=drift]{--accent:#87f5ff;--wash:#08637ed9}
+#modes button[data-mode][aria-pressed=true]::before{
+ background:linear-gradient(105deg,var(--wash),#10101ff5 85%);
+ border-color:var(--accent);box-shadow:inset .3em 0 var(--accent)
+}
+#modes button[data-mode][aria-pressed=true] svg{color:white;filter:drop-shadow(0 0 .4em var(--accent))}
+#modes button[aria-pressed=true] small{color:white}
+#difficulty button::before{background:#090a17d9}
+#start::before{background:linear-gradient(110deg,#ff3e53,#ec1033);border-top:1px solid #ff8d98}
+#start:hover::before{background:#ff3c54}
+#ride{filter:drop-shadow(0 2px 4px #080715)}
+#ride span,#ride small{color:#f3f2fd}
+@media(min-aspect-ratio:4/3){
+ #menu{width:41%}
+ .actions{gap:.85vw}
+ #menu .actions button{flex-shrink:1}
+}
+@media(max-aspect-ratio:4/3){#modes button{padding-left:.85em;gap:.68em}}
+@media(max-aspect-ratio:4/5){#modes button{height:4.9em}}
+
+/* Keep telemetry off the racing line. */
+#hud{--accent:var(--red);background:linear-gradient(135deg,#08091ea3,transparent 28%),linear-gradient(0deg,#040615a1,transparent 28%)}
+#hud.drift,#hud.boost{--accent:var(--cyan)}
+#score::before{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+#score::after,#nitro::before,#location::before{position:absolute;content:"";inset:-.7em -2.6em -.7em -.2em;background:linear-gradient(100deg,#080b1ba8,transparent);transform:skewX(-13deg);z-index:-1}
+#score,#nitro,#location{isolation:isolate}
+#score div{color:#daddea}
+#score div b{color:white}
+#location{position:absolute;left:4.4vw;bottom:calc(7.6vh + 4.6vw);display:flex;align-items:center;gap:.8em;width:16vw;font-size:1vw;text-transform:uppercase;padding-bottom:.9em}
+#route{display:grid;place-items:center;background:linear-gradient(#f43c52 21%,#fff 21% 26%,#1d4383 26%);border:2px solid white;border-radius:.22em .22em 48% 48%;width:2em;height:2.08em;padding-top:.22em;font:800 italic 1.21em Barlow}
+#district{display:block;font:800 italic 1.29em Barlow;letter-spacing:.045em}
+#avenue{font-size:.82em;letter-spacing:.11em;color:#e4e7f4}
+.sector{position:absolute;bottom:0;height:2px;background:#ffffff47;width:100%}
+#sectorProgress{display:block;height:100%;background:var(--accent);transform-origin:left}
+.tank{height:.81vw;mask:repeating-linear-gradient(90deg,#000 0 8.9%,transparent 8.9% 10%)}
+.tank i{background:linear-gradient(90deg,#68cbff,#c1faff 75%,white)}
+#nitro svg{color:var(--cyan)}
+#speed::before{inset:2.5%;background:radial-gradient(circle at 50% 51%,#0c0e20db 18%,#090e1eb0 55%,#20284187 68%,transparent 71%);mask:linear-gradient(#000 75%,transparent 96%)}
+#speed .major{stroke-width:13;stroke:white;stroke-dasharray:.54 9.46}
+#speed .zone{stroke:#ff2844;stroke-width:6}
+#speed .gear{background:white;color:#0a0f22;border:none;text-shadow:none;border-radius:.13em}
+.boost #speed .gear{background:var(--cyan)}
+#distance{border-top:1px solid #fff7;padding:.38em 1.2em 0;bottom:5%;font-variant-numeric:tabular-nums}
+@media(max-aspect-ratio:4/3){#location{width:24vw;font-size:1.48vw;bottom:calc(7.6vh + 7vw)}}
+
+/* Gold is reserved for earned currency throughout the race and garage. */
+.token{display:inline-grid;place-items:center;flex:none;width:1.35em;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#fff5ac,#ffbc31 55%,#ffe691);border:.09em solid #ffda77;box-shadow:inset 0 0 0 .09em #a55c0c,0 0 .9em #ffab203d}
+.token::after{content:'';width:65%;height:51%;background:#814205;clip-path:polygon(0 100%,45% 0,68% 0,100% 100%,76% 100%,54% 32%,37% 72%,54% 72%,65% 100%)}
+#shopOpen{width:auto;gap:.65em;padding:0 1.18em;color:#ffdc80}
+#shopOpen::before,#modal #payout::before{border-color:#ffd27691;background:linear-gradient(108deg,#302115f5,#100e1df0)}
+#shopOpen:hover::before,#modal #payout:hover::before{border-color:#ffe9b3;background:#412719ed}
+#shopOpen span{border-left:1px solid #ffd46d58;padding-left:.8em;color:white;letter-spacing:.075em;font-size:.89em}
+#shopOpen b{font-size:1.19em;font-weight:800}
+#runWallet{position:absolute;top:calc(7.4vh + 6.8vw);left:5.1vw;display:flex;align-items:center;gap:.52em;font:800 italic 1.2vw Barlow;letter-spacing:.05em;color:#ffde86;text-transform:uppercase;text-shadow:0 1px 5px #0d0619}
+#runCoins{font-size:1.26em}
+#runCoins.bump{animation:bump .29s ease-out}
+#chain{display:flex;gap:.19em;transform:skew(-15deg)}
+#chain i{width:.51em;height:.81em;background:#11081991;border:1px solid #ffe1a894}
+#chain i.lit{background:#ffd46b;box-shadow:0 0 .54em #ffb11a9e}
+#coinNotice{opacity:0}
+#coinNotice.complete{background:linear-gradient(105deg,#ffe594,#ffb831);padding:.23em .7em;color:#2b1606;text-shadow:none;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+#coinNotice.paid{animation:coinCredit 1.32s ease-out}
+@keyframes coinCredit{0%{opacity:0;transform:translateY(.5em)}12%,74%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-.55em)}}
+#modal #payout{width:100%;padding:.66em 1.1em;gap:.69em;font-size:1.05em;color:#ffda77;margin-top:.65em;letter-spacing:.075em;animation:rise .35s .92s both}
+#payout strong{margin-left:auto;color:white}
+#bankTotal{font:600 .87em Barlow;color:#f1e1c8}
+@media(max-aspect-ratio:4/3){#runWallet{font-size:1.76vw;top:calc(8vh + 10vw)}}
+@media(max-aspect-ratio:4/5){#shopOpen span{display:none}#shopOpen{padding:0 .72em}#record small{max-width:28vw}}
+@media(prefers-reduced-motion:reduce){#coinNotice.paid{animation:none;opacity:1}}

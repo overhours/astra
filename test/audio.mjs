@@ -7,6 +7,31 @@ const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
  const page=await browser.newPage()
  await page.addScriptTag({content:script.outputFiles[0].text})
+ for(const rate of [44100,48000])for(const wreck of [false,true]){
+  const result=await page.evaluate(async({rate,wreck})=>{
+   const c=new OfflineAudioContext(2,rate*2,rate)
+   window.AudioContext=function(){return c}
+   const e=new sound.Engine(true,1)
+   e.init()
+   // Isolate the rain but keep the production stereo path through the limiter.
+   for(const [key,loop] of Object.entries(e.loops))if(key!=='spray')loop.source.disconnect()
+   const play=tunnel=>wreck?e.wreck({v:0,spinRate:0,scrape:0},2,1,tunnel):
+    e.update(true,{car:{spec:{cylinders:10,redline:8740}},v:52,rpm:.6,steer:0},true,1,tunnel)
+   play(0)
+   const entry=c.suspend(1).then(()=>{play(1);return c.resume()})
+   const buf=await c.startRendering(),l=buf.getChannelData(0),r=buf.getChannelData(1)
+   await entry
+   let a=0,b=0,ab=0,covered=0
+   for(let i=rate/2;i<rate;i++){
+    a+=l[i]*l[i];b+=r[i]*r[i];ab+=l[i]*r[i]
+    covered+=l[i+rate]**2+r[i+rate]**2
+   }
+   return {rate,wreck,deltaDb:10*Math.log10(a/b),correlation:ab/Math.sqrt(a*b),tunnelDb:10*Math.log10(covered/(a+b))}
+  },{rate,wreck})
+  console.log(result)
+  assert.ok(Math.abs(result.deltaDb)<.5&&Math.abs(result.correlation)<.15)
+  assert.ok(result.tunnelDb< -18&&result.tunnelDb> -24)
+ }
  const {pcm,peak,rms}=await page.evaluate(async()=>{
   let seed=250
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

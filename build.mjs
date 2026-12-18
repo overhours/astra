@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 const out = process.argv[2] ?? 'index.html'
 const read = path => readFileSync(path, 'utf8')
 const built = await build({entryPoints:['src/main.js'],bundle:true,format:'iife',minify:true,write:false,legalComments:'inline'})
-let css = read('src/styles.css').replace(/fontfile\(([-\w]+)\)/g, (_, id)=>{
+let css = (read('src/styles.css')+'\n'+read('src/shop.css')).replace(/fontfile\(([-\w]+)\)/g, (_, id)=>{
   const family=id.split('-')[0]
   const font = readFileSync('node_modules/@fontsource/'+family+'/files/'+id+'.woff2')
   return 'url(data:font/woff2;base64,'+font.toString('base64')+') format("woff2")'

@@ -9,9 +9,13 @@ import {supercar} from './car.js'
 import {city} from './city.js'
 import {pi,mix,clamp} from './geometry.js'
 import {visibility} from './visibility.js'
-import {district} from './route.js'
+import {district,districtIndex,districts,local,circuit} from './route.js'
 import {postprocess} from './post.js'
 import {Race,difficulties} from './race.js'
+import {createEconomy} from './economy.js'
+import {createShop} from './shop.js'
+import {Trails,trailBonus} from './trails.js'
+import {coinField} from './coins.js'
 import {Engine} from './audio.js'
 import {traffic} from './traffic.js'
 import {env} from './weather.js'
@@ -32,6 +36,7 @@ const surface=highway(scene),cityStep=city(scene),player=supercar()
 const reflection=reflectionPass(renderer,scene,player.car,surface.road),showTraffic=traffic(scene)
 const post=postprocess(renderer),race=new Race()
 const precip=precipitation(scene)
+const wallet=createEconomy(read,save),trails=new Trails(),showCoins=coinField(scene)
 // Pool two moving lights at the nearest lamp pair to put highlights across the paint.
 const lampLights=[-1,1].map(s=>{
  const l=new T.PointLight(0xffcc99,0,22,2)
@@ -93,7 +98,7 @@ function lyricsFrame(){
   if(l)line={key:song.song.key+'#'+l.index,text:l.text,progress:l.progress}
  }
  if(!line&&dialog==='lyrics')line={key:'preview',text:'Your lyrics light up the sky',progress:clock*.3%1.3}
- const show=(dialog==='lyrics'||lyric.on)&&mode!=='garage'?1:0
+ const show=(dialog==='lyrics'||lyric.on)&&mode!=='garage'&&mode!=='shop'?1:0
  sky.update(frameDt,line,show*(1-env.tunnel.value)*(1-.45*env.rain.value),camera)
 }
 function lyricUI(){
@@ -164,6 +169,9 @@ function soundIcon(){
 function toggleAudio(){engine.toggle();save('sound',engine.enabled);soundIcon()}
 function menuUI(){
  const home=mode==='menu',open=!!dialog,garage=mode==='garage'
+ const shopping=mode==='shop'
+ $('balance').textContent=wallet.balance.toLocaleString('en-US')
+ $('shopOpen').hidden=!home&&!garage
  $('garage').hidden=!garage||open
  $('shading').hidden=!home
  document.querySelector('footer').hidden=!home
@@ -171,8 +179,8 @@ function menuUI(){
  $('menu').hidden=!home
  $('pause').hidden=home||garage
  $('exitApp').hidden=!desktop||!home
- document.querySelector('nav').hidden=open||mode==='wreck'
- $('hud').hidden=home||garage||mode==='over'||mode==='wreck'
+ document.querySelector('nav').hidden=open||shopping||mode==='wreck'
+ $('hud').hidden=shopping||home||garage||mode==='over'||mode==='wreck'
  $('overlay').hidden=!open
  $('overlay').classList.toggle('finish',dialog==='over')
  hud.record.textContent=fmt(best)
@@ -193,6 +201,8 @@ function menuUI(){
  $('quit').innerHTML=over?'Main menu <kbd>Esc</kbd>':'Main Menu'
  if(over){
   const r=race,points=r.points,fresh=best>oldBest
+  $('banked').textContent='+'+trails.earned+' earned'
+  $('bankTotal').textContent=wallet.balance.toLocaleString('en-US')+' total'
   countUp($('final'),points)
   // Show the base score and both types of bonus separately.
   const dist=points-r.bonus,pass=100*(r.passes-r.near),near=r.bonus-pass
@@ -259,6 +269,7 @@ function chooseLevel(id){
  $('rules').textContent=drift?
   'Steer above 72 km/h to slide. Tap Space for more angle and countersteer to recover. Drift within 2.4 m of traffic to chain passes within '+difficulties[id].combo+' s.':
   'Pass close above 105 km/h to earn a near miss. Chain them within '+difficulties[id].combo+' seconds to multiply your bonus and refill nitro.'
+ $('coinRules').textContent='Drive through gold coins to bank them instantly. Collect all five in a trail for +'+trailBonus[id]+' coins.'+(drift?' Drifting doubles each pickup.':'')+' Press U in the menu or garage to upgrade your car.'
  $('hud').classList.toggle('drift',drift)
  save('difficulty',id)
  for(const b of $('difficulty').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.level===id))
@@ -274,6 +285,7 @@ function home(){
  held.clear()
  mode='menu';dialog=''
  engine.stop()
+ showCoins([],0,config.quality)
  fx.clear();marks.clear();player.repair()
  race.reset(level,drift)
  viewFilter.update(camera,false)
@@ -294,9 +306,14 @@ function begin(){
  engine.event(fresh?'start':'retry',race.car.spec.cylinders)
  // From the menu, open on the car and swing in behind it; quick restarts skip this.
  intro=fresh?0:9
+ trails.reset(level,Date.now()>>>0)
+ $('runCoins').textContent='0'
+ $('coinNotice').textContent=''
+ $('chain').hidden=true
  oldBest=best
  mode='drive';dialog=''
  race.reset(level,drift)
+ trails.update(race)
  followX=0;boostLevel=0;shake=0;wreckTime=0;lastNotice=-1;accumulator=0
  fx.clear();marks.clear();player.repair()
  $('driftMeter').hidden=true
@@ -340,7 +357,17 @@ function event(type,a,b,c){
   if(b&&keys.gas)player.backfire()
  }
 }
+let currentSector=-1
 function driveUI(){
+ const sector=districtIndex(race.distance),start=districts[sector]
+ if(sector!==currentSector){
+  currentSector=sector
+  $('district').textContent=start.name
+  $('route').textContent=start.route
+  $('avenue').textContent=start.road
+ }
+ const length=(districts[sector+1]?.at??circuit)-start.at
+ $('sectorProgress').style.transform='scaleX('+((local(race.distance)-start.at)/length)+')'
  hud.score.textContent=fmt(race.points)
  hud.best.textContent=fmt(Math.max(best,race.points))
  hud.gear.textContent=race.v<.1?'N':race.gear
@@ -367,16 +394,17 @@ function driveUI(){
 const parts=[['finish','Finish',finishes],['wheels','Rims',rims],['alloy','Rim colour',alloys.map(a=>a[0])],
  ['brake','Calipers',calipers.map(a=>a[0])],['roof','Roof',roofs],['wing','Spoiler',spoilers]]
 // 0–100 km/h measured on the real drivetrain, so the garage figure matches the road.
-const sprint=fleet.map((_,id)=>{
- const r=new Race();r.setCar(id);r.traffic.forEach(c=>c.active=false);r.spawnAt=Infinity
+function measureSprint(id){
+ const r=new Race();r.setCar(id,wallet.spec(id));r.traffic.forEach(c=>c.active=false);r.spawnAt=Infinity
  let t=0
  while(r.v<100/3.6&&t<20){r.step(1/120,{gas:true});t+=1/120}
  return t
-})
+}
+const sprint=fleet.map((_,id)=>measureSprint(id))
 let spin=0,drag=0,dragging=null
 function applyCar(){
- const spec=fleet[carId]
- player.configure(carId,builds[carId]);race.setCar(carId)
+ const spec=wallet.spec(carId)
+ player.configure(carId,builds[carId]);race.setCar(carId,spec)
  $('rideName').textContent=spec.name
  $('rideSpec').textContent=spec.hp+' hp  ·  '+Math.round(spec.max*3.6)+' km/h'
  $('ride').style.setProperty('--paint',builds[carId].paint)
@@ -417,12 +445,22 @@ function buildGarage(){
  $('garageBack').onclick=home
  $('garageRace').onclick=begin
  const canvas=$('track')
- canvas.addEventListener('pointerdown',e=>{if(mode==='garage'){dragging=e.clientX;canvas.setPointerCapture(e.pointerId)}})
- canvas.addEventListener('pointermove',e=>{if(dragging!==null){drag-=(e.clientX-dragging)*.008;dragging=e.clientX}})
+ canvas.addEventListener('pointerdown',e=>{
+  if(mode!=='garage'&&mode!=='shop')return
+  dragging=e.clientX
+  canvas.setPointerCapture(e.pointerId)
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(dragging===null)return
+  const turn=(e.clientX-dragging)*.008
+  if(mode==='shop')shopSpin-=turn
+  else drag-=turn
+  dragging=e.clientX
+ })
  for(const key of ['pointerup','lostpointercapture','pointercancel'])canvas.addEventListener(key,()=>dragging=null)
 }
 function garageUI(){
- const spec=fleet[carId],b=builds[carId]
+ const spec=wallet.spec(carId),b=builds[carId]
  const bar=(id,x)=>$(id).style.width=Math.round(clamp(x)*100)+'%'
  $('series').textContent=spec.series+'  /  '+spec.class
  $('carName').textContent=spec.name
@@ -430,19 +468,41 @@ function garageUI(){
  $('statTop').textContent=Math.round(spec.max*3.6)+' km/h'
  $('statSprint').textContent=sprint[carId].toFixed(1)+' s'
  $('statGrip').textContent=Math.round(spec.handling*100)
- bar('barTop',(spec.max-72)/38);bar('barSprint',(5-sprint[carId])/3.2);bar('barGrip',(spec.handling-.78)/.36)
+ bar('barTop',(spec.max-72)/53);bar('barSprint',(5-sprint[carId])/3.2);bar('barGrip',(spec.handling-.78)/.51)
  $('paintName').textContent=swatches.find(s=>s[1]===b.paint)?.[0]??''
  $('paints').querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',String(o.dataset.paint===b.paint)))
  for(const [key,,values] of parts)$('parts').querySelector('[data-key='+key+'] b').textContent=values[b[key]]
  if(document.activeElement!==$('plate'))$('plate').value=b.plate
 }
+let shopOrigin='menu',shopSpin=0
+function exitShop(){
+ shop.close()
+ applyCar()
+ mode=shopOrigin
+ if(mode==='garage')garageUI()
+ menuUI()
+}
+function enterShop(){
+ if(mode==='over')home()
+ if(dialog||!['garage','menu'].includes(mode))return
+ shopOrigin=mode
+ held.clear()
+ shopSpin=-.74
+ mode='shop'
+ menuUI()
+ engine.init()
+ shop.open(carId)
+}
 function garageView(dt){
- if(dragging===null)spin+=dt*.11
- const aspect=camera.aspect,tall=aspect<.8,a=spin+drag
+ if(dragging===null){
+  if(mode==='shop')shopSpin+=dt*.11
+  else spin+=dt*.11
+ }
+ const aspect=camera.aspect,shop=mode==='shop',tall=shop?aspect<=4/3:aspect<.8,a=shop?shopSpin:spin+drag
  // Screen spot for the car, in normalised device units, clear of the panel.
- const [cx,cy]=tall?[0,.42]:aspect<1.34?[-.47,.02]:[-.33,.02]
+ const [cx,cy]=shop?(tall?[0,.64]:[-.46,.02]):tall?[0,.42]:aspect<1.34?[-.47,.02]:[-.33,.02]
  // Stay inside the barriers (about 9.9 m out) and widen the lens to fit 6.3 m of car.
- const span=tall?2:aspect<1.34?1.02:1.3,r=8.6
+ const span=shop?(tall?Math.min(1.8,.58/aspect):1.02):tall?2:aspect<1.34?1.02:1.3,r=8.6
  const half=6.3/(span*aspect),fy=Math.max(30,Math.atan(half/r)*360/pi)
  const h=r*Math.tan(fy*pi/360)
  camera.position.set(Math.sin(a)*r,1.75,Math.cos(a)*r)
@@ -552,6 +612,8 @@ function positionView(dt){
  climate.update(r.distance,clock,config.light,config.weather)
  precip(race,config)
  viewFilter.update(camera,!r.crashed,r.distance)
+ showCoins(r.crashed?[]:trails.items,r.elapsed,config.quality,r.crashed?[]:trails.pickups)
+ trails.pickups.length=0
  // PlaneGeometry starts at the far end. Keep only rows ahead of the camera.
  surface.road.geometry.setDrawRange(0,r.crashed?Infinity:6*Math.ceil((590+viewFilter.back)/2))
  cityStep(r.distance)
@@ -568,6 +630,8 @@ function bindKeys(){
  chooseLevel(level)
  for(const b of $('modes').querySelectorAll('button'))b.onclick=()=>{drift=b.dataset.mode==='drift';chooseLevel(level)}
  for(const b of $('difficulty').querySelectorAll('button'))b.onclick=()=>chooseLevel(b.dataset.level)
+ $('shopOpen').onclick=enterShop
+ $('payout').onclick=enterShop
  $('start').onclick=begin
  $('pause').onclick=()=>open('pause')
  $('sound').onclick=toggleAudio
@@ -629,6 +693,11 @@ function bindKeys(){
   }
   if(e.altKey||e.ctrlKey||e.metaKey)return
   const k=e.code
+  if(mode==='shop'){
+   if(k==='Escape'&&!e.repeat)exitShop()
+   return
+  }
+  if(k==='KeyU'&&!e.repeat&&(!dialog||mode==='over')){enterShop();return}
   if(mode==='menu'&&!dialog&&k==='KeyM'){
    if(!e.repeat){drift=!drift;chooseLevel(level)}
    return
@@ -690,7 +759,7 @@ function frame(now){
  frameDt=dt
  if(mode!=='paused')clock+=dt
  if(mode==='menu'){showcase();return}
- if(mode==='garage'){garageView(dt);return}
+ if(mode==='garage'||mode==='shop'){garageView(dt);return}
  const running=mode==='drive'
  if(running){
   poll()
@@ -698,8 +767,21 @@ function frame(now){
   accumulator+=dt
   while(accumulator>=1/120){
    race.step(1/120,keys,event)
+   if(!race.crashed)trails.update(race)
    accumulator-=1/120
   }
+  for(const p of trails.pickups){
+   wallet.earn(p.amount)
+   $('runCoins').textContent=trails.earned
+   $('chain').hidden=false
+   for(const [i,pip] of Array.from($('chain').children).entries())pip.classList.toggle('lit',i<p.hits)
+   $('coinNotice').textContent=p.bonus?'Perfect trail  +'+p.bonus:p.drift?'Drift  ×2':'+1'
+   $('coinNotice').classList.toggle('complete',!!p.bonus)
+   replay($('coinNotice'),'paid')
+   replay($('runCoins'),'bump')
+   if(mode==='drive')engine.event('coin',p.hits,p.bonus)
+  }
+  if(race.elapsed-trails.lastHit>1.35&&!$('chain').hidden)$('chain').hidden=true
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)
   driveUI()
@@ -723,7 +805,7 @@ function frame(now){
  }
  positionView(step)
  if(race.crashed){
-  engine.wreck(race,wreckTime,env.rain.value)
+  engine.wreck(race,wreckTime,env.rain.value,env.tunnel.value)
   // Camera collision: drop any vehicle that would sit between the orbiting camera and the wreck.
   const cam=camera.position,blocks=c=>{
    for(let k=.08;k<.85;k+=.06){
@@ -755,4 +837,11 @@ function frame(now){
  post.draw(scene,camera,speed,boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur)
 }
 applyCar();buildGarage();bindKeys();resize();soundIcon();home();showcase()
+const shop=createShop({wallet,onClose:exitShop,
+ onPreview:id=>player.configure(id,builds[id]),
+ onPurchase:id=>{
+  sprint[id]=measureSprint(id)
+  engine.event('install')
+ }
+})
 requestAnimationFrame(frame)

@@ -33,9 +33,21 @@ export class Engine{
   const data=air.getChannelData(0)
   // Local RNG keeps the audio bed independent of traffic generation.
   let seed=485
-  for(let i=0;i<data.length;i++){
-   seed=(Math.imul(seed,1664525)+1013904223)>>>0
-   data[i]=seed/2147483648-1
+  // Independent drops in each ear with the same total power as a mono pan.
+  const rain=this.samples.rain=ctx.createBuffer(2,data.length,ctx.sampleRate)
+  for(const channel of [data,rain.getChannelData(0),rain.getChannelData(1)]){
+   const scale=channel===data?1:Math.SQRT1_2
+   for(let i=0;i<channel.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    channel[i]=(seed/2147483648-1)*scale
+   }
+  }
+  // Short, inharmonic metal ring. Vary playback pitch up the five-note trail.
+  const ring=this.samples.coin=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.34),ctx.sampleRate)
+  const samples=ring.getChannelData(0)
+  for(let i=0;i<samples.length;i++){
+   const t=i/ctx.sampleRate,phase=t*Math.PI*2*830.61
+   samples[i]=Math.sin(phase)*Math.exp(-14*t)*.56+Math.sin(phase*2.015)*Math.exp(-24*t)*.28+Math.sin(phase*3.69)*Math.exp(-53*t)*.15
   }
   this.shots=new Set()
   this.loops={}
@@ -43,7 +55,7 @@ export class Engine{
   this.loop('tyres','rubber','lowpass',3700,0)
   this.loop('wind','air','lowpass',510,-.53)
   this.loop('road','air','lowpass',167,.45)
-  this.loop('spray','air','bandpass',3200,.64)
+  this.loop('spray','rain','bandpass',3200,0)
   this.loop('turbo','air','bandpass',1450,-.24)
   this.loop('hiss','air','bandpass',4300,.36)
   // Short, dark tunnel return. Feed it from engine and road only.
@@ -111,7 +123,15 @@ export class Engine{
  event(type,a,b){
   if(!this.ctx||!this.enabled)return
   const p=(...args)=>this.play(...args)
-  if(type==='crash'){
+  if(type==='coin'){
+   const pitch=[1,1.122,1.26,1.498,1.888][a-1]
+   p('coin',.28,pitch)
+   if(b)p('coin',.21,2,0,.075)
+  }else if(type==='install'){
+   p('latch',.37,.84)
+   p('coin',.22,1.26,0,.09)
+   p('coin',.19,1.888,0,.154)
+  }else if(type==='crash'){
    const k=.29+.71*limit((b?.force||10)/34),side=a*.56
    this.stop()
    p('metal',1.23*k,.63*vary(),side)
@@ -169,13 +189,13 @@ export class Engine{
   }else if(type==='boost')p('air',.34,1,0,0,.45,1450,.08)
   else if(type==='click')p('latch',.18,1.46*vary(),0,0,.083,3400)
  }
- wreck(r,time,rain){
+ wreck(r,time,rain,tunnel=0){
   if(!this.ctx||!this.enabled)return
   const slide=limit(r.v/21),steam=limit(time*1.5)*Math.exp(-time*.19)
   this.mix('tyres',slide*(.096+.21*limit(Math.abs(r.spinRate)))*Math.exp(-time*.53)*(1-.45*rain),.62+.29*slide,2250,.095)
   this.mix('road',slide*.38,1,160+220*slide)
   this.mix('hiss',.043*steam+.21*slide*Math.abs(r.scrape),1,r.scrape?1720:3650,.12)
-  this.mix('spray',rain*.047,1,2100,.27)
+  this.mix('spray',rain*.047*(1-.91*tunnel),1,2100)
   this.mix('idle',.33*Math.exp(-time*2.9),.64+.65*slide,710)
  }
  update(active,state,gas,rain=0,tunnel=0){
@@ -203,7 +223,8 @@ export class Engine{
   this.mix('intake',(cylinders===6?.62:.41)*load*ramp(rev,.22,.78)*drive,pitch*(.51+rev*.964),open*3900,fade)
   this.mix('wind',.59*speed**1.47,1,360+speed*1110)
   this.mix('road',.64*Math.sqrt(speed),1,124+speed*156)
-  this.mix('spray',rain*(.034+.15*speed),1,2450)
+  // Match the residual tyre mist under cover while the road stays wet.
+  this.mix('spray',rain*(.034+.15*speed)*(1-.91*tunnel),1,2450)
   this.mix('turbo',boost?.19:0,1,1180+rev*1300)
   const slip=state.drifting?limit(.38+Math.abs(state.slipAngle)*1.25):limit(v/17)*Math.max(braking?.7:0,ramp(Math.abs(steer),.57,1)*limit(v/43))
   this.mix('tyres',slip*(.36-.15*rain),.78+.26*speed,3600,.058,steer*.38)

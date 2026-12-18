@@ -12,8 +12,13 @@
 <div id="shading"></div>
 <section id="hud" hidden>
  <div id="score"><small id="scoreMode">Score</small><strong>000000</strong><div>Best <b>000000</b></div></div>
+ <div id="runWallet"><i class="token" aria-hidden="true"></i><b id="runCoins">0</b><span id="chain" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong id="coinNotice"></strong></div>
  <div id="points" hidden></div>
  <div id="streak" hidden><i></i></div>
+ <div id="location">
+  <span id="route"></span><div><strong id="district"></strong><small id="avenue"></small></div>
+  <div class="sector"><i id="sectorProgress"></i></div>
+ </div>
  <div id="nitro">
   <div><svg viewBox="0 0 20 24"><path fill="currentColor" stroke="none" d="M12 0 2 14h6l-2 10L18 9h-7Z"/></svg>Nitro <b>100%</b></div>
   <div class="tank"><i></i></div>
@@ -24,6 +29,7 @@
    <path class="rim" d="M29 166A100 100 0 1 1 181 166" pathLength="100"/>
    <path class="zone" d="M29 166A100 100 0 1 1 181 166" pathLength="100"/>
    <path id="rev" d="M29 166A100 100 0 1 1 181 166" pathLength="100"/>
+   <path class="major" d="M40 157A86 86 0 1 1 170 157" pathLength="100"/>
    <path class="ticks" d="M40 157A86 86 0 1 1 170 157" pathLength="100"/>
   </svg>
   <div class="gear">1</div><div id="km">000</div><small>KM/H</small>
@@ -43,8 +49,8 @@
 <path d="M493 106 555 0H589L645 106H607L570 33 546 76H582L597 106Z" transform="translate(22 0)"/>
 </g></svg>
 <div id="modes" role="group" aria-label="Game mode">
- <button data-mode="highway"><svg viewBox="0 0 28 22"><path d="M3 21 9 1m16 20L19 1M14 1v4m0 3v5m0 3v6"/></svg>Endless Highway</button>
- <button data-mode="drift"><svg viewBox="0 0 28 22"><path d="M3 21C3 13 20 13 20 7q0-4-7-6m-1 20c0-6 15-8 15-13q0-4-6-7M2 15l5-4M1 10l4-3"/></svg>Drift Mode</button>
+ <button data-mode="highway"><svg viewBox="0 0 28 22"><path d="M3 21 9 1m16 20L19 1M14 1v4m0 3v5m0 3v6"/></svg><span>Endless Highway<small>Chain near misses</small></span></button>
+ <button data-mode="drift"><svg viewBox="0 0 28 22"><path d="M3 21C3 13 20 13 20 7q0-4-7-6m-1 20c0-6 15-8 15-13q0-4-6-7M2 15l5-4M1 10l4-3"/></svg><span>Drift Mode<small>Slide past traffic</small></span></button>
 </div>
 </div>
 <div id="difficulty" role="group" aria-label="Race difficulty">
@@ -62,6 +68,7 @@
 </section>
 <div id="record"><svg viewBox="0 0 26 26"><path d="M6 3h14v6q0 8-7 8T6 9zM6 5H2q0 7 5 7m13-7h4q0 7-5 7m-6 5v5m-5 1h10"/></svg><div><small>Best score</small><b>000000</b></div></div>
 <nav>
+<button id="shopOpen" title="Upgrade shop (U)"><i class="token" aria-hidden="true"></i><b id="balance">0</b><span>Upgrade shop</span></button>
 <button id="pause" aria-label="Pause race" hidden><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg></button>
 <button id="sound" aria-label="Toggle audio"><svg viewBox="0 0 26 26"><path d="M3 9h4l6-5v18l-6-5H3zM17 9q4 4 0 8M20 5q8 8 0 16"/></svg></button>
 <button id="settings" aria-label="Settings"><svg viewBox="0 0 26 26"><path d="M11 2h4l.8 2.9 2.4 1.4 3-.8 2 3.5-2.1 2.1v3.6l2.1 2.1-2 3.5-3-.8-2.4 1.4L15 24h-4l-.8-3.1-2.4-1.4-3 .8-2-3.5 2.1-2.1v-3.5L2.8 9l2-3.5 3 .8 2.4-1.4Z"/><circle cx="13" cy="13" r="4"/></svg></button>
@@ -83,7 +90,7 @@
  <div id="parts"></div>
  <p class="plateRow"><label for="plate">Plate</label><input id="plate" type="text" maxlength="8" spellcheck="false" autocomplete="off"></p>
  <div class="dialogActions"><button id="garageBack">Back</button><button class="primary" id="garageRace">Race</button></div>
- <button id="factory">Restore factory spec</button>
+ <button id="factory">Restore factory styling</button>
 </section>
 <footer><svg viewBox="0 0 24 26"><path d="M12 24Q3 15 3 10a9 9 0 1 1 18 0q0 5-9 14z"/><circle cx="12" cy="10" r="3"/></svg> Sunset Bay <em></em> <span>Bayfront Expressway</span></footer>
 <section id="overlay" hidden>
@@ -102,6 +109,7 @@
   <p>Pause <kbd>Esc</kbd></p>
   <p id="fullscreenKey" hidden>Fullscreen <kbd>F11</kbd></p>
   <div class="tip" id="rules"></div>
+  <div class="tip" id="coinRules"></div>
  </div>
  <div id="options">
   <p id="fullscreenRow" hidden><label for="fullscreen">Fullscreen</label><input type="checkbox" id="fullscreen"></p>
@@ -137,6 +145,7 @@
    <li><span><span id="row1">Overtakes</span> <em id="passed"></em></span><b id="passPts"></b></li>
    <li><span><span id="row2">Near misses</span> <em id="miss"></em></span><b id="missPts"></b></li>
   </ul>
+  <button id="payout"><i class="token" aria-hidden="true"></i><b id="banked"></b><span id="bankTotal"></span><strong>Upgrade shop ›</strong></button>
   <div class="stats"><div><b id="peak"></b>Top speed</div><div><b id="time"></b>Survived</div><div><b id="combo"></b>Best combo</div></div>
  </div>
  <div id="pauseOptions">

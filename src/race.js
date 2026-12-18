@@ -30,7 +30,7 @@ export class Race{
   this.traffic=Array.from({length:32},()=>({active:false}))
   this.reset()
  }
- setCar(id){this.car=tuning(fleet[id])}
+ setCar(id,spec=fleet[id]){this.car=tuning(spec)}
  reset(mode,drift=this.driftMode??false){
   this.driftMode=drift
   this.slipAngle=0;this.slipRate=0;this.bodyYaw=0;this.drifting=false
@@ -331,7 +331,7 @@ export class Race{
   if(!keys.nitro||this.nitro>.18)this.nitroLock=false
   this.boost=keys.nitro&&!keys.brake&&!(this.driftMode&&keys.handbrake)&&this.nitro>0&&!this.nitroLock
   if(this.boost){
-   this.nitro=clamp(this.nitro-dt*.232)
+   this.nitro=clamp(this.nitro-dt*.232/(this.car.spec.nitroCapacity??1))
    if(this.nitro===0)this.nitroLock=true
   }else this.nitro=clamp(this.nitro+dt*(.015+this.v*.00032)*this.difficulty.recovery)
   let throttle=keys.gas||this.elapsed<1.4

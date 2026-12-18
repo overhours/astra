@@ -45,6 +45,8 @@ try{
  for(const m of [380,674,711,785,1292,4671,39218]){
   await page.evaluate(m=>tour(m),m)
   await frames(2)
+  if(m===1292)assert.equal(await page.textContent('#district'),'Meridian')
+  if(m===39218)assert.equal(await page.textContent('#district'),'Horizon Bridge')
   await shot('tour'+m)
  }
  console.log('Scenery tour complete')

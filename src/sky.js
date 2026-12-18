@@ -131,8 +131,8 @@ function distantCoast(){
   }
   for(let j=0;j<2;j++)for(let x=0;x<w;){
    const width=Math.floor(3+rand()*12)
-   const top=32+Math.floor(rand()**2*128+Math.sin(x*.059)*24)
-   const r=118+rand()*73+j*19
+   const top=43+Math.floor(rand()**2*151+Math.sin(x*.059)*29+64*Math.pow(Math.max(0,Math.cos(x*.01534)),8))
+   const r=113+rand()*58+j*60
    c.fillStyle='rgb('+r+',4,0)';c.fillRect(x,h-top,width,top)
    if(rand()>.44){
     c.fillRect(x+width*.21,h-top-6,width*.58,7)
@@ -140,6 +140,13 @@ function distantCoast(){
     if(rand()>.6){
      c.fillStyle='#cf015a';c.fillRect(x+width*.4,h-top-17,1,1.62)
     }
+   }
+   c.fillStyle='rgb('+Math.floor(r*.73)+',3,0)'
+   c.fillRect(x,h-top,width*.27,top)
+   if(width>9){
+    c.fillStyle='rgb('+r+',115,0)'
+    c.fillRect(x,h-top+1,width,.91)
+    c.fillRect(x+width-1,h-top,1,top*.63)
    }
    for(let y=h-top+3;y<h;y+=4)for(let k=1;k<width-1;k+=2.5){
     if(rand()>.56)continue
@@ -152,11 +159,12 @@ function distantCoast(){
  tex.colorSpace=T.NoColorSpace;tex.wrapS=T.RepeatWrapping
  return tex
 }
+export const skyline=distantCoast()
 export function skyDome(scene,renderer){
  const skyMap=clouds(renderer)
  env.cloudMap.value=skyMap.texture
  const mat=new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,fog:false,uniforms:{...env,coastTex:{value:distantCoast()}},
+  side:T.BackSide,depthWrite:false,fog:false,uniforms:{...env,coastTex:{value:skyline}},
   vertexShader:`
   varying vec3 ray;
   void main(){
@@ -175,7 +183,7 @@ export function skyDome(scene,renderer){
    vec3 sky=skyColour(dir);
    float upper=1.-smoothstep(.164,.293,dir.y);
    vec3 color=mix(vec3(.184,.206,.296),vec3(.009,.012,.033),night);
-   float alpha=coast.r*(.527+.39*night)*upper*(1.-rain*.52);
+   float alpha=coast.r*(.63+.31*night)*upper*(1.-rain*.52);
    vec3 layer=mix(sky,color,alpha);
    layer+=night*(vec3(.64,.381,.23)*coast.g+vec3(1.,.012,.015)*coast.b*1.72);
    gl_FragColor=vec4(layer,1.);

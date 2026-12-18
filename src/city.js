@@ -6,6 +6,7 @@ import {landmarks} from './landmarks.js'
 import {garden,canopy} from './promenade.js'
 import {bay} from './bay.js'
 import {tunnelSystem} from './tunnels.js'
+import {galleries} from './arcade.js'
 import {architecture} from './architecture.js'
 import {env,envSource} from './weather.js'
 const concrete=paint(0x90899b,.24,.52)
@@ -272,6 +273,18 @@ export function city(scene){
   else tintArch.setRGB(.48+2.1*t,.56+1.94*(1-t),4.35)
   o.add(transform(0,0,z,.96+t*.14,0,1,1),tintArch,ribbon.strip)
  },true,4)
+ const gallery=galleries(),property=new T.Color()
+ stream(gallery.model,34,307,(o,i,z)=>{
+  const at=i*34+9
+  if(onBridge(at,16)||inTunnel(at,16))return
+  for(const side of [-1,1]){
+   if(coastline(at,side)||local(at)>5730||Math.abs(local(at)-1072)<66)continue
+   const hash=Math.abs(Math.imul(i+271*side,1597334677))>>>12
+   if(hash%5===0||(i+side)%4===0)continue
+   property.setRGB((hash+(side>0?3:0))%8,1,1)
+   o.add(transform((20.4+hash%3*.5)*side,0,z,.78+.12*((hash>>4)%4),side>0?0:pi,1,1),property,gallery.glass)
+  }
+ },false,9)
  stream(garden(),12,132,(o,i,z)=>{
   const at=i*12+4
   if(onBridge(at,10)||inTunnel(at,9)||i%7===0)return
@@ -280,10 +293,11 @@ export function city(scene){
    o.add(transform(s*12.35,0,z,.91+.16*Math.sin(i*7+s),s>0?0:pi,1,1))
   }
  },false,4)
+ let palmRange=76
  const distantPalms=batch(scene,palm(true),136)
  distantPalms.list.forEach(o=>bendObject(o))
  stream(palm(),12,268,(o,i,z)=>{
-  if(z< -76||z>55)o=distantPalms
+  if(z< -palmRange||z>55)o=distantPalms
   if(onBridge(i*12+10)||inTunnel(i*12+10,12))return
   const at=i*12+10,r=randomSeed(i*71931+74)
   for(let s of [-1,1]){
@@ -315,6 +329,6 @@ export function city(scene){
  const skyline=architecture(scene)
  layers.push(skyline.update)
  const tick=meters=>{for(let i=0;i<layers.length;i++)layers[i](meters)}
- tick.detail=skyline.detail
+ tick.detail=n=>{palmRange=n===0?42:76;skyline.detail(n)}
  return tick
 }

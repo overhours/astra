@@ -19,6 +19,7 @@ window.lab={renderer,scene,camera,config,race,player,reflection,showTraffic,city
   if(m==='menu'){home();showcase();return}
   if(mode!=='drive')begin()
   if(player.sites.length)throw Error('Damage survived restart')
+  intro=9
   race.distance=Number(m)
   race.v=settings.velocity??45
   race.elapsed=10
@@ -33,7 +34,11 @@ window.lab={renderer,scene,camera,config,race,player,reflection,showTraffic,city
   }
   surface.update(race.distance,race,settings.light==='night'?1:.27)
   cityStep(race.distance);showTraffic(race.traffic,race.elapsed)
+  trails.reset(level,17)
+  trails.next=race.distance+(settings.coinOffset??36)
+  trails.update(race)
   driveUI()
+  document.getElementById('points').hidden=true
   positionView(.05)
   if(settings.orbit){
    viewFilter.update(camera,false);cityStep(race.distance);showTraffic(race.traffic,race.elapsed)
@@ -68,7 +73,7 @@ mkdirSync('.test',{recursive:true})
 const bundle=await build({entryPoints:['src/main.js'],bundle:true,write:false,format:'iife',plugins:[{
  name:'lab',setup(b){b.onLoad({filter:/[\\/]game.js$/},args=>({contents:read(args.path)+'\n'+harness,loader:'js'}))}
 }]})
-const css=read('src/styles.css').replace(/fontfile\(([-\w]+)\)/g,(_,id)=>'url(data:font/woff2;base64,'+readFileSync('node_modules/@fontsource/barlow/files/'+id+'.woff2').toString('base64')+')')
+const css=(read('src/styles.css')+'\n'+read('src/shop.css')).replace(/fontfile\(([-\w]+)\)/g,(_,id)=>'url(data:font/woff2;base64,'+readFileSync('node_modules/@fontsource/barlow/files/'+id+'.woff2').toString('base64')+')')
 const html=read('src/page.html').replace('/*css*/',()=>css).replace('/*js*/',()=>bundle.outputFiles[0].text)
 writeFileSync('.test/lab.html',html)
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
@@ -101,6 +106,7 @@ try{
   await page.addStyleTag({content:'main.clean>*:not(canvas){display:none!important}'})
   if(errors.length)throw Error('Shader or runtime error in '+name)
   if(options.wreck)await page.waitForTimeout(1700)
+  if(m==='menu')await page.waitForTimeout(1150)
   await page.screenshot({path:'.test/'+name+'.jpg',quality:96,timeout:35000})
   console.log(name,stat.join(' '))
  }

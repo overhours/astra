@@ -1,0 +1,82 @@
+/* Keep the rotating car in view, with the workbench beside it. */
+#shop{position:absolute;inset:0;z-index:4;pointer-events:none;--gold:#ffda78;--muted:#ced2e2;--line:#ffffff2e;
+ background:linear-gradient(90deg,transparent 25%,#07091887 58%,#070918ed),linear-gradient(0deg,#060717cb,transparent 21%);
+ font-size:clamp(12px,min(1.13vw,1.96vh),24px);font-variant-numeric:tabular-nums}
+.shopPanel{pointer-events:auto;position:absolute;right:4vw;top:50%;transform:translateY(-50%);width:min(43vw,40em);max-height:96vh;
+ padding:1.4em 1.95em .95em;background:linear-gradient(140deg,#15182aee,#090b19f5);
+ border:1px solid var(--line);box-shadow:0 1.7em 6em #05051570;overflow:auto;scrollbar-width:thin;
+ scrollbar-color:#ffffff60 transparent;animation:shopIn .28s ease-out}
+@keyframes shopIn{from{opacity:0;margin-right:-2vw}}
+#shop button{font-size:1em}
+#shop small{font:600 .81em Barlow;letter-spacing:.14em;color:var(--muted)}
+#shop .shopCoin{width:1.07em;height:1.07em;fill:#e89126;stroke:#ffe190;stroke-width:1.9;flex:none}
+#shop .shopCoin path{fill:#fff4c6;stroke:none}
+.shopHead,.shopCar,.shopActions,.shopTip,#shopBalance,.shopCost{display:flex;align-items:center}
+.shopHead,.shopCar{justify-content:space-between}
+.shopHead{padding-bottom:1em;border-bottom:1px solid var(--line);text-align:right}
+#shopTitle{margin:0;font:800 italic 2.5em/1 Barlow;text-transform:uppercase;letter-spacing:-.02em}
+#shopTitle::before{content:'';display:inline-block;width:.12em;height:.73em;transform:skewX(-15deg);background:var(--red);margin:0 .46em 0 .04em;box-shadow:.19em 0 #ff284478}
+#shopBalance{color:var(--gold);gap:.28em;font:800 italic 1.72em/1.1 Barlow;justify-content:flex-end}
+.shopCar{padding:1em .25em 1.25em;text-align:center}
+#shopName{display:block;font:800 italic 1.75em/1.2 Barlow;text-transform:uppercase;margin-bottom:.08em}
+#shop .shopCar button{width:2.8em;height:2.8em}
+#shop .shopCar svg{width:1.35em;height:1.35em}
+#shopParts{display:grid;gap:.41em}
+#shopParts button{display:grid;grid-template-columns:2.1em 1fr auto 4.2em;gap:.65em;text-align:left;height:4.35em;
+ padding:0 .9em;letter-spacing:.025em;background:#ffffff09;border:1px solid #ffffff10}
+#shopParts button::before,#shopParts button::after{display:none}
+#shopParts button:hover{background:#ffffff13}
+#shopParts button[aria-pressed=true]{background:linear-gradient(100deg,#a31d3b99,#30172b77);
+ border-color:#ff485d;box-shadow:inset 3px 0 var(--red)}
+#shopParts button>svg{stroke-width:1.55;stroke-linecap:round;width:1.76em;height:1.76em}
+.shopPart{font-size:1.06em}
+.shopBars{display:flex;gap:.18em;transform:skewX(-15deg);margin-top:.42em;width:7.8em}
+.shopBars i{flex:1;height:.32em;background:#ffffff32}
+.shopBars .installed{background:#fff}
+.shopBars .next{background:#ff4661;box-shadow:0 0 .6em #ff253f80}
+.shopCost{font-size:1.08em;color:var(--gold);justify-content:flex-end;gap:.3em}
+.shopStat{font:600 .94em Barlow;color:var(--muted);white-space:nowrap;text-transform:none}
+.shopStat em{font-style:normal;color:var(--cyan)}
+.shopDetail{margin-top:1.3em;min-height:4.7em}
+#shopLevel{color:#ff8896}
+#shopDesc{font-size:1.03em;margin:.32em 0 0;line-height:1.32}
+.shopActions{gap:1.2em;margin:0 .4em}
+#shop .shopActions button{height:3em;font-size:1.15em;gap:.44em}
+#shopBack{width:32%}
+#shopBack kbd{font-size:.69em}
+#shopBuy{flex:1}
+#shopBuy::before{background:linear-gradient(100deg,#ff4059,#e81133);border:0;box-shadow:0 6px 26px #ff17432e}
+#shopBuy:disabled{color:var(--muted);cursor:default;transform:none}
+#shopBuy:disabled::before{background:#ffffff14;box-shadow:none}
+#shopBuy:disabled::after{display:none}
+#shopStatus{text-align:center;color:var(--muted);font-size:.96em;margin-top:.93em}
+#shopStatus.confirmed{color:var(--cyan);animation:rise .22s both}
+.shopTip{position:absolute;left:4vw;bottom:6vh;gap:.65em;font-size:1.1em;text-shadow:0 2px 6px #000}
+#shop .shopTip svg{width:1.5em;height:1.5em}
+@media(max-aspect-ratio:4/3){
+ #shop{font-size:clamp(12px,min(2.1vw,1.36vh),21px);background:linear-gradient(0deg,#070918fd 46%,transparent 87%)}
+ .shopTip{display:none}
+ .shopPanel{right:50%;width:min(94vw,46em);top:auto;bottom:2vh;max-height:63vh;transform:translateX(50%);animation:none}
+}
+@media(max-width:1100px) and (min-aspect-ratio:4/3), (max-width:490px){
+ .shopPanel{padding:.9em 1em}
+ #shopParts button{grid-template-columns:1fr auto 4em;gap:.45em;padding:0 .65em}
+ #shopParts button>svg{display:none}
+ .shopStat{font-size:.86em}
+ #shopTitle{font-size:2.05em}
+ .shopBars{width:6em}
+}
+@media(max-height:895px) and (max-aspect-ratio:4/3){
+ .shopPanel{padding-block:.75em}
+ .shopHead{padding-bottom:.5em}
+ .shopCar{padding-block:.46em}
+ #shopParts button{height:3.46em}
+ .shopDetail{margin-top:.75em;min-height:4em}
+ #shopStatus{margin-top:.5em}
+}
+@media(max-height:660px) and (aspect-ratio>4/3){
+ #shop{font-size:min(1.28vw,2.12vh)}
+ #shopParts button{height:3.8em}
+ .shopDetail{min-height:4.3em}
+}
+@media(prefers-reduced-motion:reduce){.shopPanel,#shopStatus.confirmed{animation:none}}

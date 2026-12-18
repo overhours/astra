@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {basic,paint,canvasMap,randomSeed,box,rod,pack,mesh,batch,transform,pi} from './geometry.js'
 import {env,envSource} from './weather.js'
-import {skyCode} from './sky.js'
+import {skyCode,skyline} from './sky.js'
 import {onBridge,coastline,bend,local} from './route.js'
 
 // A window atlas stores lamp strength in red, glass tint in green and the
@@ -49,19 +49,20 @@ function officeAtlas(){
 const atlas=officeAtlas()
 const wall=basic(0xffffff)
 wall.onBeforeCompile=s=>{
- Object.assign(s.uniforms,env,{offices:{value:atlas}})
+ Object.assign(s.uniforms,env,{offices:{value:atlas},facades:{value:skyline}})
  s.vertexShader='varying vec3 towerNormal,towerPoint;varying vec2 panel;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    towerPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    towerPoint.xy+=roadAt(instanceMatrix[3].z);
-   towerNormal=normalize(mat3(instanceMatrix)*normal);
+   mat3 basis=mat3(instanceMatrix);
+   towerNormal=normalize(basis*(normal/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]))));
    float scale=length(instanceMatrix[1].xyz);
    panel=vec2(uv.x*8.*length(instanceMatrix[0].xyz),position.y*.308*scale);
    panel+=vec2(5.,2.)*floor(abs(instanceMatrix[3].x)*.755);
  `)
  s.fragmentShader=envSource+skyCode+`
   varying vec3 towerNormal,towerPoint;varying vec2 panel;
-  uniform sampler2D offices;
+  uniform sampler2D offices,facades;
  `+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(towerPoint-cameraPosition);
    vec3 plane=normalize(towerNormal);
@@ -74,22 +75,28 @@ wall.onBeforeCompile=s=>{
    dir.y+=.011*(glass.g-.5);
    float tint=glass.g*.49+.64;
    float sill=smoothstep(.025,.155,dir.y);
-   // A broken silhouette of neighbouring blocks below the glass skyline.
-   float neighbour=floor((dir.x+dir.z*1.3)*17.);
-   float roof=.026+.246*fract(sin(neighbour*114.1)*137.41);
+   // Reuse the horizon panorama as a local reflection probe. Slight changes
+   // of alignment between panes break up the reflected roofline.
+   float azimuth=atan(dir.x,-dir.z)+heading;
+   vec2 probe=vec2(.5+azimuth*.159155+glass.g*.002,clamp(.094+dir.y*1.58,0.,1.));
+   vec3 blocks=texture2D(facades,probe).rgb;
    vec3 sky=skyColour(dir);
-   vec3 shade=vec3(.018,.023,.041)*dayLight;
-   vec3 reflection=mix(shade,sky,smoothstep(roof,roof+.009,dir.y)*.75+.22);
+   vec3 shade=vec3(.018,.023,.041)*dayLight+sky_mist*.044;
+   float cover=max(1.-smoothstep(-.05,.03,dir.y),blocks.r);
+   vec3 reflection=mix(sky,shade,cover*.94);
+   reflection+=night*blocks.g*vec3(.86,.55,.34)*smoothstep(-.06,.04,dir.y);
    vec3 layer=mix(vec3(.083,.144,.22),vec3(.031,.024,.078),night)*(.78+.22*sill);
    float towerAO=smoothstep(-5.,42.,towerPoint.y);
    float grazing=pow(max(0.,dot(dir,sun)),32.);
-   vec3 mirror=(reflection*(.22+rim*.395)+layer*.57)*outgoingLight*tint;
+   vec3 mirror=(reflection*(.34+rim*.475)+layer*.39)*outgoingLight*tint;
    mirror+=sky_glow*grazing*solar*(.176+glass.g*.6);
-   mirror*=.72+.28*towerAO;
+   mirror*=.61+.39*towerAO;
+   mirror+=sky_glow*solar*pow(max(0.,dot(dir,sun)),420.)*(.48+glass.g);
+   mirror*=1.-.27*glass.b;
    float on=room.r*smoothstep(.04,.23,room.r);
    float lit=mix(.045,1.,max(night,(1.-smoothstep(.13,.63,sun.y))*.53));
    vec3 led=mix(vec3(1.,.553,.301),vec3(.576,.794,1.),smoothstep(.54,.821,room.g));
-   mirror+=on*led*lit*(1.6-.48*rim)*(1.-.82*glass.b);
+   mirror+=on*led*lit*(1.97-.64*rim)*(1.-.82*glass.b);
    vec3 frame=vec3(.011,.016,.024)+pow(glass.g,2.)*(.27+.42*dayLight)*sky_mist;
    outgoingLight=mix(mirror,frame,glass.b);
    #include <opaque_fragment>
@@ -115,7 +122,7 @@ function tower(style){
  const spire=style===1||style===4
  function level(w,d,y,h,material,x=0,z=0){
   if(circular){
-   const part=mesh(root,new T.CylinderGeometry(w/2,w/2,h,32,1,material!==wall&&h<.6),material,x,y+h/2,z)
+   const part=mesh(root,new T.CylinderGeometry(w/2,w/2,h,24,1,material!==wall&&h<.6),material,x,y+h/2,z)
    part.scale.z=d/w
    if(material===wall){
     const uv=part.geometry.attributes.uv
@@ -176,6 +183,46 @@ function tower(style){
  box(root,wall,27.98,6.34,24.84,0,8.26,0)
  box(root,cladding,28.6,.72,25.22,0,11.44,0)
  box(root,edgeGlow,28.68,.084,25.3,0,11.49,0)
+ if(style===4){
+  // Rotate the floor plates around a narrowing central core. Subdivide the
+  // vertical edges first so the glass, crown and fins follow the same curve.
+  for(const sign of [-1,1])for(const x of [-8,-4,0,4,8]){
+   box(root,cladding,.34,59,.64,x,29.5,10.56*sign)
+   box(root,edgeGlow,.11,59,.09,x,29.5,10.91*sign)
+   box(root,cladding,.56,59,.45,12.08*sign,29.5,x)
+  }
+  root.updateMatrixWorld()
+  for(const piece of root.children){
+   const {width,height,depth}=piece.geometry.parameters
+   if(!width)continue
+   if(height>5)piece.geometry=new T.BoxGeometry(width,height,depth,1,Math.ceil(height/5),1)
+   const g=piece.geometry
+   g.applyMatrix4(piece.matrixWorld)
+   piece.position.set(0,0,0)
+   const p=g.attributes.position
+   for(let i=0;i<p.count;i++){
+    const a=p.getY(i)*.012,c=Math.cos(a),s=Math.sin(a),x=p.getX(i),z=p.getZ(i)
+    p.setXYZ(i,x*c-z*s,p.getY(i),x*s+z*c)
+   }
+   g.computeVertexNormals()
+  }
+ }
+ return pack(root)
+}
+
+// The outer blocks keep the same glass shader, but use a stepped silhouette
+// instead of hundreds of balcony edges hidden behind the nearer street.
+function backdrop(){
+ const root=new T.Group()
+ box(root,wall,24,76,21,0,38,0)
+ box(root,wall,18,24,17,1.8,88,0)
+ box(root,edgeGlow,24.2,.44,21.2,0,76,0)
+ box(root,edgeGlow,18.2,.52,17.2,1.8,100,0)
+ box(root,iron,11,4,12,2,102,0)
+ for(const s of [-1,1]){
+  box(root,iron,.75,76,.69,11.8*s,38,10.5)
+  box(root,edgeGlow,.29,24,.21,1.8+8.9*s,88,8.55)
+ }
  return pack(root)
 }
 const tint=new T.Color()
@@ -185,6 +232,8 @@ export function architecture(scene){
   b.list.forEach(o=>bend(o.material,true))
   return b
  })
+ const outer=batch(scene,backdrop(),80)
+ outer.list.forEach(o=>bend(o.material,true))
  const plinth=new T.Group()
  box(plinth,iron,29.1,15,26.8,0,-7.38,0)
  box(plinth,stone,29.6,.83,27.4,0,.43,0)
@@ -221,13 +270,14 @@ export function architecture(scene){
      const width=.71+r()*.36
      const accent=accents[Math.floor(r()*accents.length)]
      tint.setHSL(.53+r()*.275,.11+r()*.36,.665+r()*.313)
-     const b=list[style]
+     const simple=band===2||(band===1&&(rows===2||style===0||style===2||style===8))
+     const b=simple?outer:list[style]
      const yaw=(r()-.5)*.62
-     b.add(transform(x,-5,z,h,yaw,width,width),tint,wall,accent,edgeGlow)
-     bases.add(transform(x,-5,z,1,yaw,width,width),accent,edgeGlow)
+     b.add(transform(x,-5,z,h,yaw,width,simple?width*(.72+.54*r()):width),tint,wall,accent,edgeGlow)
+     if(!band)bases.add(transform(x,-5,z,1,yaw,width,width),accent,edgeGlow)
     }
    }
-   list.forEach(b=>b.flush());bases.flush()
+   list.forEach(b=>b.flush());outer.flush();bases.flush()
   }
  }
 }
