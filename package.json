@@ -1,0 +1,25 @@
+{
+  "name": "astra",
+  "version": "1.0.0",
+  "description": "ASTRA, a procedural WebGL highway racer",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.mjs",
+    "build:app": "node desktop/package.mjs",
+    "test:audio": "node test/audio.mjs",
+    "test:browser": "node build.mjs .test/preview.html && node test/browser.mjs && node test/drive.mjs && node test/drift.mjs",
+    "inspect": "node test/inspect.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "esbuild": "^0.25.10",
+    "playwright-core": "^1.56.1"
+  },
+  "type": "module"
+}

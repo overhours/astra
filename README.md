@@ -1,0 +1,61 @@
+# ASTRA
+
+On Windows, open **ASTRA.exe** to play in the Rust desktop app with WebView2. Press F11 or Alt+Enter to toggle fullscreen.
+
+Open **index.html** in a desktop browser with WebGL 2 and hardware acceleration. The single file includes the game, Three.js, the Barlow fonts and third-party notices. You can copy it to another computer and play offline without installing anything.
+
+Choose **Endless Highway** or **Drift Mode** on the main menu. Press **M** to switch modes. Each mode and difficulty combination keeps its own best score.
+
+In Drift Mode, accelerate past 72 km/h and steer with **A/D** or the arrows. Tap **Space** while turning to kick the rear out, release it and countersteer to recover. The angle meter turns your slides into points based on distance and angle. Drift within 2.4 m of moving traffic and clear the bumper for 300 points times your multiplier. Passing within 0.85 m adds another 250 times the multiplier. Chain passes up to ×10. Straight passes score nothing.
+
+Choose **Easy**, **Normal** or **Hard** on the main menu with the mouse or left and right arrows. Each mode keeps a separate best score. Easy gives you lighter traffic, earlier signals, faster nitro recovery and six seconds to chain near misses. Normal keeps the original balance and your existing best. Hard increases traffic and lane changes, shortens warnings, slows nitro recovery and gives you 3.2 seconds to chain near misses. Retry keeps your selection.
+
+Click **Start Race** or hold **W** to launch. The goal is to travel as far as possible on a five-lane expressway that loops from Sunset Bay through bridges, tunnels, downtown and the coast. Avoid the barriers and watch for amber turn signals before traffic changes lanes.
+
+**Garage** on the main menu, or **G** on the results screen, lets you pick one of three cars: the Vesper R supercar, the Caldera GT grand tourer and the Zenith X hybrid hypercar. Each has its own power, top speed and grip. You can change the paint, finish, rims, rim and caliper colours, roof, rear wing and number plate. Drag the car to turn it. Every car remembers its own build.
+
+| Action | Keyboard |
+| --- | --- |
+| Accelerate | W or ↑ |
+| Brake | S or ↓ |
+| Steer | A and D or ← and → |
+| Boost | Hold either Shift key |
+| Switch between chase, far chase and hood views | C |
+| Restart | R |
+| Open the garage from the results screen | G |
+| Pause or go back | Esc |
+| Start, resume or retry | Enter |
+
+## Scoring
+
+Distance earns points. An ordinary overtake adds 100 points. To earn a near miss, pass with less than 1.12 m of clearance at 105 km/h or more, travelling over 21.6 km/h faster than the other vehicle. Each near miss earns 350 points times your current multiplier. Chain near misses within 4.5 seconds to reach up to 10×.
+
+Nitro regenerates while you drive. Passes restore extra nitro, with a larger refill for near misses. A collision ends your run. Press **R** during the impact to start another run immediately.
+
+## Settings
+
+The gear icon opens the settings: graphics quality, time of day (golden hour, high noon, blue hour or midnight), weather (clear, after rain or rain), camera, camera shake, motion blur, audio and volume. Try **Performance** on slower GPUs. The game pauses when its window loses focus. The browser stores your best score, settings and car builds locally when storage is available.
+
+## Spotify lyrics
+
+In **ASTRA.exe**, open Settings, then **Spotify lyrics → Customise**, and switch on **Show lyrics in the sky**. Play a song in Spotify. ASTRA reads the playing song from Windows, with no Spotify login, and looks up timed lyrics on [lrclib.net](https://lrclib.net). Only the artist, title and length are sent. Each line hangs in the sky ahead and lights up as it is sung. Choose **Neon**, **Skywriting** or **Laser**, plus the font, colour, size and height. If the words run early or late, move **Sync**. If Spotify is closed, ASTRA uses whichever player Windows lists as playing. The browser version of `index.html` cannot read the playing song.
+
+## Development
+
+The source lives in `src/`. The car, traffic, skyline, road textures, and lighting probe are generated in code. Web Audio blends locally embedded [CC0 recordings](AUDIO-CREDITS.md) with wind and road noise. Run `node test/audio.mjs` to render the 11-second stereo sound check in `.test/mix.wav`. The driving simulation uses a fixed 120 Hz step. Traffic and city blocks reuse instanced geometry.
+
+During races, the renderer tests whole vehicles and individual scenery instances against the current camera view before uploading their transforms. It keeps a margin for shadows, reflections and animated foliage. Reusable geometry stays cached and nearby vehicles still run collision logic. The garage and results cameras can orbit freely. Performance mode reduces the skyline, shadow map size and post-processing cost. High and Ultra add live wet-road reflections. Try Blue hour with After rain to see the illuminated city on the asphalt without rain streaks.
+
+With Node.js 22 and npm installed, use the following commands in the project folder.
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install the locked dependencies for development |
+| `npm run build` | Generate the standalone `index.html` |
+| `node build.mjs <file>` | Build to another file, for example `.test/preview.html`, without touching `index.html` |
+| `npm run build:app` | Rebuild `index.html` and package it as the Windows desktop app `ASTRA.exe` |
+| `npm test` | Run the simulation tests |
+| `npm run test:browser` | Build `.test/preview.html` and test it with installed Google Chrome through Playwright |
+| `node test/inspect.mjs play` | Capture the menu, race and nitro views |
+
+Browser tests save local screenshots under `.test/`. The scenery test loads an instrumented copy in memory to inspect distant sections of highway. The shipped game contains no test controls.

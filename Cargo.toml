@@ -1,0 +1,27 @@
+[package]
+name = "astra"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.92"
+description = "ASTRA — Endless Highway"
+publish = false
+build = "desktop/build.rs"
+
+[[bin]]
+name = "astra"
+path = "desktop/main.rs"
+
+[dependencies]
+tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.58.2", default-features = false }
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
+# Reads the song Spotify (or any player) reports to Windows, for the sky lyrics.
+windows = { version = "0.62.2", features = ["Media_Control", "Foundation_Collections", "Win32_System_WinRT"] }
+
+[build-dependencies]
+ico = "0.6.0"
+tauri-winres = "0.3.7"
+
+[profile.release]
+strip = true
+panic = "abort"
