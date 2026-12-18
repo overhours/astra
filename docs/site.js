@@ -1,90 +1,107 @@
 const $=s=>document.querySelector(s)
 const all=s=>[...document.querySelectorAll(s)]
-const hero=$('#heroVideo'),modal=$('dialog'),video=$('dialog video')
-const scenes=[['sunset','Sunset Bay'],['marina','Grand Marina'],['channel','Horizon Bridge']]
-let scene=0,visible=true,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData
-function playback(){
- if(visible&&playing&&!modal.open&&!document.hidden){
-  if(!hero.hasAttribute('src'))hero.src='assets/'+scenes[scene][0]+'.mp4'
-  hero.play().catch(error=>{if(error.name!=='AbortError'){playing=false;playback()}})
- }else hero.pause()
- $('#playback use').setAttribute('href',playing?'#pause':'#play')
- $('#playback').setAttribute('aria-label',playing?'Pause clip':'Play clip')
-}
-function selectScene(step){
- scene=(scene+step+scenes.length)%scenes.length
- const [file,place]=scenes[scene]
- hero.poster='assets/'+file+'.webp'
- hero.removeAttribute('src');hero.load()
- $('#location').textContent=place
- $('#current').textContent='0'+(scene+1)
- $('.position i').style.transform='translateX('+scene*100+'%)'
- playback()
-}
-$('.deck .prev').onclick=()=>selectScene(-1)
-$('.deck .next').onclick=()=>selectScene(1)
-$('#playback').onclick=()=>{playing=!playing;playback()}
-new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(hero)
-document.addEventListener('visibilitychange',playback)
-playback()
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData
 
-const hamburger=$('#hamburger')
-function menu(open){
- $('#navigation').classList.toggle('open',open)
- hamburger.setAttribute('aria-expanded',open)
-}
-hamburger.onclick=()=>menu(hamburger.getAttribute('aria-expanded')!=='true')
-$('nav').onclick=()=>menu(false)
-document.addEventListener('click',e=>{if(!e.target.closest('header'))menu(false)})
+// Clips load and play only while they are on screen.
+const seen=new IntersectionObserver(entries=>{
+ for(const {target:v,isIntersecting:on} of entries){
+  if(on&&!calm){if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}
+  else v.pause()
+ }
+},{threshold:.15})
+all('video[data-src]').forEach(v=>seen.observe(v))
 
+// The page is the route: each stop sits at its real distance from route.js.
+const stops=all('[data-at]')
+const odo=$('#odo'),kmh=$('#kmh'),needle=$('#needle'),place=$('.place')
+let last=scrollY,lastTime=performance.now(),speed=0,shown=-1,peak=0,furthest=0,here=''
+const started=performance.now()
+function distance(){
+ // A stop is reached when its section meets the top of the screen.
+ const y=scrollY+2
+ let i=0
+ while(i<stops.length-1&&stops[i+1].offsetTop<=y)i++
+ const a=stops[i],b=stops[i+1]
+ if(!b)return +a.dataset.at
+ const k=Math.min(1,Math.max(0,(y-a.offsetTop)/(b.offsetTop-a.offsetTop)))
+ return +a.dataset.at+k*(b.dataset.at-a.dataset.at)
+}
+function stopAt(){
+ const y=scrollY+innerHeight*.5
+ return stops.filter(s=>s.offsetTop<=y).at(-1)||stops[0]
+}
+
+// Hold W to drive down the page, S to brake; let go and it coasts to a stop.
+const held=new Set()
+addEventListener('keydown',e=>{
+ if(e.target.closest?.('input,textarea,select')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.code==='KeyW'||e.code==='KeyS'){held.add(e.code);e.preventDefault()}
+})
+addEventListener('keyup',e=>held.delete(e.code))
+addEventListener('blur',()=>held.clear())
+let drive=0,carry=0
+
+function frame(now){
+ const dt=Math.min(.05,(now-lastTime)/1000)||.016
+ lastTime=now
+ if(held.has('KeyW'))drive=Math.min(2600,drive+(drive<600?1400:700)*dt)
+ else drive=Math.max(0,drive-(held.has('KeyS')?4200:1800)*dt)
+ // Browsers drop sub-pixel scrolls, so carry the remainder to the next frame.
+ carry+=drive*dt
+ const step=Math.trunc(carry)
+ if(step){carry-=step;scrollBy(0,step)}
+ // Scroll speed shown in game units: a screen a second is about 120 km/h.
+ const v=Math.abs(scrollY-last)/dt
+ last=scrollY
+ speed+=(Math.min(399,v*.12)-speed)*(1-Math.exp(-dt*6))
+ const n=Math.round(speed)
+ if(n!==shown){shown=n;kmh.textContent=String(n).padStart(3,'0');needle.style.strokeDasharray=(n/400*100).toFixed(1)+' 100'}
+ peak=Math.max(peak,n)
+ const m=distance()
+ furthest=Math.max(furthest,m)
+ odo.textContent=(m/1000).toFixed(2)
+ const s=stopAt()
+ if(s.dataset.place!==here){
+  here=s.dataset.place
+  $('#place').textContent=here;$('#road').textContent=s.dataset.road
+  place.classList.remove('change');void place.offsetWidth;place.classList.add('change')
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+
+// Horizon Bridge: wipe between golden hour and noon.
+const hours=$('.hours'),hour=$('#hour')
+const wipe=()=>hours.style.setProperty('--cut',hour.value+'%')
+hour.addEventListener('input',wipe);wipe()
+
+// Garage
 const cars=[
- ['vesper','Red','5.2 L V10',782,360,396],
- ['caldera','Blue','6.3 L V8',694,342,378],
- ['zenith','Orange','3.8 L V6 hybrid',1016,390,432]
+ ['vesper','Red','Vesper R','5.2 L V10',782,360,396],
+ ['caldera','Blue','Caldera GT','6.3 L V8',694,342,378],
+ ['zenith','Orange','Zenith X','3.8 L V6 hybrid',1016,390,432]
 ]
-const tabs=all('.cars button')
-tabs.forEach((tab,i)=>tab.onclick=()=>{
- tabs.forEach(b=>b.setAttribute('aria-pressed',b===tab))
- const [file,paint,engine,hp,top,nitro]=cars[i]
- $('#car').src='assets/'+file+'.webp'
- $('#car').alt=paint+' '+tab.textContent
- $('.vehicle h2').textContent=tab.textContent
- $('.vehicle p').textContent=engine+' · All-wheel drive'
- all('.specs dd').forEach((d,j)=>d.textContent=[hp+' hp',top+' km/h',nitro+' km/h'][j])
-})
-let index=0
-const gallery=all('.grid button')
-function showImage(i){
- index=(i+gallery.length)%gallery.length
- const image=gallery[index].querySelector('img')
- $('dialog img').src=image.src
- $('dialog img').alt=image.alt
- $('.caption strong').textContent=image.alt
+function pick(i){
+ const [file,paint,name,engine,hp,topSpeed,nitro]=cars[i]
+ all('.pick button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.car===i)))
+ const img=$('#car')
+ img.classList.add('out')
+ setTimeout(()=>{img.src='assets/'+file+'.webp';img.alt=paint+' '+name;img.classList.remove('out')},calm?0:180)
+ $('#carName').textContent=name
+ $('#engine').textContent=engine+' · All-wheel drive'
+ $('#hp').textContent=hp+' hp';$('#top').textContent=topSpeed+' km/h';$('#nitro').textContent=nitro+' km/h'
+ $('#barHp').style.width=hp/1016*100+'%'
+ $('#barTop').style.width=topSpeed/432*100+'%'
+ $('#barNitro').style.width=nitro/432*100+'%'
 }
-function openViewer(movie){
- video.hidden=!movie
- $('dialog img').hidden=movie
- all('.caption button').forEach(b=>b.hidden=movie)
- modal.showModal()
- playback()
-}
-all('.mode').forEach(b=>b.onclick=()=>{
- video.poster=b.querySelector('img').src
- video.src='assets/'+b.dataset.film+'.mp4'
- $('.caption strong').textContent=b.querySelector('b').textContent
- openViewer(true)
- video.play().catch(()=>{})
-})
-gallery.forEach((b,i)=>b.onclick=()=>{showImage(i);openViewer(false)})
-$('.caption .prev').onclick=()=>showImage(index-1)
-$('.caption .next').onclick=()=>showImage(index+1)
-$('.close').onclick=()=>modal.close()
-modal.onclick=e=>{if(e.target===modal)modal.close()}
-modal.onclose=()=>{video.pause();video.removeAttribute('src');video.load();playback()}
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape')menu(false)
- const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
- if(!step)return
- if(modal.open){if(video.hidden)showImage(index+step)}
- else if(visible)selectScene(step)
-})
+all('.pick button').forEach(b=>b.onclick=()=>pick(+b.dataset.car))
+pick(0)
+
+// Finish line: your run down this page, scored like the game's results.
+new IntersectionObserver(([e])=>{
+ if(!e.isIntersecting)return
+ const t=Math.round((performance.now()-started)/1000)
+ $('#runTop').textContent=peak+' km/h'
+ $('#runTime').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+ $('#runDist').textContent=(furthest/1000).toFixed(2)+' km'
+},{threshold:.4}).observe($('#finish'))

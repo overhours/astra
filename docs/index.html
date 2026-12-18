@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ASTRA — Endless Highway Racing</title>
-<meta name="description" content="Race through Sunset Bay in ASTRA. Weave through traffic or chain drifts in three customisable cars. Play free in your desktop browser or download for Windows.">
-<meta name="theme-color" content="#09090e">
+<meta name="description" content="Race the Bayfront Expressway from Sunset Bay to Grand Marina. Weave through traffic or chain drifts in three customisable cars. Play free in your desktop browser or download for Windows.">
+<meta name="theme-color" content="#0a0912">
 <meta property="og:title" content="ASTRA — Endless Highway Racing">
 <meta property="og:image" content="https://overhours.github.io/astra/assets/sunset.webp">
-<meta property="og:description" content="Two modes. Three cars. One endless highway. Play free on desktop.">
+<meta property="og:description" content="Two modes, three cars, one road that never ends. Play free on desktop.">
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/sunset.webp" as="image">
 <link rel="stylesheet" href="site.css">
@@ -16,77 +16,133 @@
 </head>
 <body>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
- <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .9a11.3 11.3 0 0 0-3.57 22c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.81-1.34-3.81-1.34-.51-1.31-1.25-1.66-1.25-1.66-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.01 1.73 2.65 1.23 3.3.94.1-.73.39-1.23.72-1.51-2.51-.28-5.15-1.25-5.15-5.59 0-1.23.44-2.24 1.16-3.03-.12-.29-.5-1.44.11-3 0 0 .95-.3 3.11 1.16a10.83 10.83 0 0 1 5.66 0c2.16-1.46 3.11-1.16 3.11-1.16.62 1.56.23 2.71.11 3 .73.79 1.16 1.8 1.16 3.03 0 4.35-2.65 5.3-5.17 5.58.41.35.77 1.04.77 2.09v3.11c0 .3.2.65.78.54A11.3 11.3 0 0 0 12 .9Z"/></symbol>
  <symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 4 10 2.7v8.5H1zm10.5-1.5L23 1v10.2H11.5zM1 12.7h9v8.5l-9-1.3zm10.5 0H23V23l-11.5-1.6z"/></symbol>
- <symbol id="play" viewBox="0 0 24 24"><path d="M6 3v18l15-9Z" fill="currentColor"/></symbol>
- <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></symbol>
+ <symbol id="go" viewBox="0 0 26 22"><path d="m2 2 9 9-9 9m11-18 9 9-9 9" stroke-width="3.4"/></symbol>
  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
- <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
 </svg>
+
+<!-- The game's own HUD, driving the page: distance is how far down the route you are, the dial is how fast you scroll. -->
+<div class="hud" aria-hidden="true">
+ <div class="odo"><small>Distance</small><strong id="odo">0.00</strong><span>KM</span></div>
+ <div class="place"><svg><use href="#pin"/></svg><b id="place">Sunset Bay</b><i>/</i><span id="road">Bayfront Expressway</span></div>
+ <div class="dial">
+  <svg viewBox="0 0 210 210"><path class="track" d="M29 166A100 100 0 1 1 181 166" pathLength="100"/><path id="needle" d="M29 166A100 100 0 1 1 181 166" pathLength="100"/></svg>
+  <b id="kmh">000</b><small>KM/H</small>
+ </div>
+</div>
+<header class="top">
+ <a class="brand" href="#start"><img src="assets/astra.svg" alt="ASTRA"></a>
+ <a class="repo" href="https://github.com/overhours/astra" target="_blank" rel="noopener"><svg><use href="#github"/></svg><span>Source</span></a>
+</header>
+
 <main>
-<section class="hero" id="home" aria-label="ASTRA overview">
- <div class="film"><video id="heroVideo" muted playsinline loop preload="none" poster="assets/sunset.webp" aria-hidden="true"></video></div>
- <header>
-  <a class="brand" href="#home"><img src="assets/astra.svg" alt="ASTRA"></a>
-  <nav id="navigation"><a href="#home">Overview</a><a href="#modes">Game modes</a><a href="#garage">Garage</a><a href="#gallery">Gallery</a></nav>
-  <a class="repo" href="https://github.com/overhours/astra" target="_blank" rel="noopener"><svg><use href="#github"/></svg>GitHub<svg class="external"><use href="#arrow"/></svg></a>
-  <button id="hamburger" aria-controls="navigation" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></svg></button>
- </header>
+<section class="stop hero" id="start" data-at="0" data-place="Sunset Bay" data-road="Bayfront Expressway" aria-labelledby="title">
+ <video class="film" data-src="assets/sunset.mp4" muted playsinline loop preload="none" poster="assets/sunset.webp" aria-hidden="true"></video>
  <div class="intro">
-  <div class="eyebrow">Endless highway racing</div>
-  <h1><img src="assets/astra.svg" alt="ASTRA"></h1>
-  <p>Split traffic, chain drifts, and chase your personal best on the neon coast.</p>
+  <h1 id="title"><img src="assets/astra.svg" alt="ASTRA"></h1>
+  <p>A five-lane expressway that loops from Sunset Bay through bridges, tunnels, downtown and the coast, and never ends. Go as far as you can.</p>
   <div class="actions">
-   <a class="cta primary" href="play/index.html"><svg><use href="#play"/></svg>Play in browser</a>
-   <a class="cta" href="https://github.com/overhours/astra/releases/latest/download/ASTRA.exe"><svg><use href="#win"/></svg>Download for Windows</a>
+   <a class="cta primary" href="play/index.html"><span>Play in browser</span><svg><use href="#go"/></svg></a>
+   <a class="cta" href="https://github.com/overhours/astra/releases/latest/download/ASTRA.exe"><svg><use href="#win"/></svg><span>Windows app</span></a>
   </div>
-  <small class="mobileHint">Desktop game · Keyboard required</small>
- </div>
- <div class="deck">
-  <div class="slider">
-   <button class="round prev" aria-label="Previous clip"><svg><use href="#arrow"/></svg></button>
-   <button class="round next" aria-label="Next clip"><svg><use href="#arrow"/></svg></button>
-   <strong id="current">01</strong><div class="position"><i></i></div><span>03</span>
-  </div>
-  <a href="#modes" class="scroll" aria-label="Scroll to game modes"><svg viewBox="0 0 24 24"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></svg></a>
-  <div class="scene"><svg><use href="#pin"/></svg><span id="location" aria-live="polite">Sunset Bay</span>
-   <button class="round" id="playback" aria-label="Play clip"><svg><use href="#play"/></svg></button>
-  </div>
+  <p class="drive">Hold <kbd>W</kbd> to drive down this page. <kbd>S</kbd> brakes.</p>
  </div>
 </section>
-<section class="block" id="modes">
- <div class="eyebrow">Choose your run</div><h2>Game modes</h2>
- <div class="pair">
- <button class="mode" data-film="highway"><img loading="lazy" src="assets/highway.webp" alt=""><span class="round"><svg><use href="#play"/></svg></span>
- <span class="copy"><b>Endless Highway</b><span>Thread the gap at over 105 km/h. Each near miss builds your combo and refills nitro.</span></span></button>
- <button class="mode" data-film="drift"><img loading="lazy" src="assets/drift.webp" alt=""><span class="round"><svg><use href="#play"/></svg></span>
- <span class="copy"><b>Drift Mode</b><span>Kick the rear out and slide past moving traffic. Get within 85 cm for a tight-pass bonus.</span></span></button>
+
+<section class="stop bridge" id="bridge" data-at="560" data-place="Horizon Bridge" data-road="East Channel" aria-labelledby="bridgeTitle">
+ <div class="marker"><b>0.56</b> km</div>
+ <div class="hours">
+  <video class="film" data-src="assets/channel.mp4" muted playsinline loop preload="none" poster="assets/channel.webp" aria-hidden="true"></video>
+  <img class="noon" src="assets/coast.webp" alt="" loading="lazy">
+  <label class="wipe"><span class="sr">Show high noon instead of golden hour</span><input type="range" id="hour" min="0" max="100" value="22"></label>
+  <span class="tag golden">Golden hour</span><span class="tag midday">High noon</span>
  </div>
- <details><summary>Keyboard controls</summary>
- <dl class="keys"><div><dt>Accelerate</dt><dd>W / ↑</dd></div><div><dt>Brake</dt><dd>S / ↓</dd></div><div><dt>Steer</dt><dd>A D / ← →</dd></div><div><dt>Nitro</dt><dd>Shift</dd></div><div><dt>Handbrake in Drift</dt><dd>Space</dd></div><div><dt>Camera</dt><dd>C</dd></div><div><dt>Restart</dt><dd>R</dd></div><div><dt>Pause</dt><dd>Esc</dd></div></dl>
- </details>
-</section>
-<section id="garage" class="block">
- <div class="eyebrow">Garage</div>
- <div class="cars"><button aria-pressed="true">Vesper R</button><button aria-pressed="false">Caldera GT</button><button aria-pressed="false">Zenith X</button></div>
- <div class="vehicle" aria-live="polite"><img loading="lazy" src="assets/vesper.webp" alt="Red Vesper R" id="car">
- <div><h2>Vesper R</h2><p>5.2 L V10 · All-wheel drive</p>
- <dl class="specs"><div><dt>Power</dt><dd>782 hp</dd></div><div><dt>Top speed</dt><dd>360 km/h</dd></div><div><dt>With nitro</dt><dd>396 km/h</dd></div></dl></div></div>
-</section>
-<section id="gallery" class="block">
- <div class="eyebrow">Captured in game</div><h2>Gallery</h2>
- <div class="grid">
- <button><img loading="lazy" src="assets/skyline.webp" alt="Ocean Drive at sunset"></button>
- <button><img loading="lazy" src="assets/neon.webp" alt="Grand Marina in the rain"></button>
- <button><img loading="lazy" src="assets/bore.webp" alt="Harbour Tunnel at blue hour"></button>
- <button><img loading="lazy" src="assets/coast.webp" alt="Horizon Bridge at midday"></button>
+ <div class="text">
+  <h2 id="bridgeTitle">Same bridge, different hour</h2>
+  <p>Drag across the picture. Each run can start at golden hour, high noon, blue hour or midnight, in clear weather, after the rain, or in a downpour that beads on the lens. On High and Ultra, wet asphalt mirrors the city.</p>
  </div>
+</section>
+
+<section class="stop modes" id="modes" data-at="1090" data-place="Meridian" data-road="Financial District" aria-labelledby="modesTitle">
+ <div class="marker"><b>1.09</b> km</div>
+ <h2 id="modesTitle">Two ways to drive it</h2>
+ <div class="lanes">
+  <article class="lane">
+   <video data-src="assets/highway.mp4" muted playsinline loop preload="none" poster="assets/highway.webp" aria-hidden="true"></video>
+   <div>
+    <h3>Endless Highway</h3>
+    <p>Pass within <b>1.12 m</b> at <b>105 km/h</b> or more for a near miss worth 350 points. Chain them inside 4.5 seconds and the multiplier climbs to <b>×10</b>. One hit ends the run.</p>
+   </div>
+  </article>
+  <article class="lane">
+   <video data-src="assets/drift.mp4" muted playsinline loop preload="none" poster="assets/drift.webp" aria-hidden="true"></video>
+   <div>
+    <h3>Drift Mode</h3>
+    <p>Tap <kbd>Space</kbd> in a turn to kick the rear out, then countersteer. Slide within <b>2.4 m</b> of moving traffic for 300 points; inside <b>85 cm</b> adds 250 more. Straight passes score nothing.</p>
+   </div>
+  </article>
+ </div>
+ <p class="levels">Both come in Easy, Normal and Hard, each with its own best score.</p>
+</section>
+
+<section class="stop tunnel" id="tunnel" data-at="1580" data-place="Harbour Tunnel" data-road="South Bore" aria-labelledby="keysTitle">
+ <img class="film" src="assets/bore.webp" alt="" loading="lazy">
+ <div class="marker"><b>1.58</b> km</div>
+ <div class="keys">
+  <h2 id="keysTitle">Controls</h2>
+  <dl>
+   <div><dt>Accelerate</dt><dd><kbd>W</kbd><kbd>↑</kbd></dd></div>
+   <div><dt>Brake</dt><dd><kbd>S</kbd><kbd>↓</kbd></dd></div>
+   <div><dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd></dd></div>
+   <div><dt>Nitro</dt><dd><kbd class="wide">Shift</kbd></dd></div>
+   <div><dt>Handbrake, drift only</dt><dd><kbd class="wide">Space</kbd></dd></div>
+   <div><dt>Camera</dt><dd><kbd>C</kbd></dd></div>
+   <div><dt>Restart</dt><dd><kbd>R</kbd></dd></div>
+   <div><dt>Pause</dt><dd><kbd class="wide">Esc</kbd></dd></div>
+  </dl>
+ </div>
+</section>
+
+<section class="stop garage" id="garage" data-at="1920" data-place="Ocean Drive" data-road="Coral Coast" aria-labelledby="carName">
+ <div class="marker"><b>1.92</b> km</div>
+ <div class="pick" role="group" aria-label="Choose a car">
+  <button aria-pressed="true" data-car="0">Vesper R</button><button aria-pressed="false" data-car="1">Caldera GT</button><button aria-pressed="false" data-car="2">Zenith X</button>
+ </div>
+ <img id="car" src="assets/vesper.webp" alt="Red Vesper R" loading="lazy">
+ <div class="sheet">
+  <small id="engine">5.2 L V10 · All-wheel drive</small>
+  <h2 id="carName">Vesper R</h2>
+  <p>Power <b id="hp">782 hp</b><span class="bar"><i id="barHp"></i></span></p>
+  <p>Top speed <b id="top">360 km/h</b><span class="bar"><i id="barTop"></i></span></p>
+  <p>With nitro <b id="nitro">396 km/h</b><span class="bar"><i id="barNitro"></i></span></p>
+  <p class="note">Paint, finish, rims, calipers, roof, rear wing and plate are yours to change. Each car remembers its build.</p>
+ </div>
+</section>
+
+<section class="stop coast" id="coast" data-at="2770" data-place="Grand Marina" data-road="Hotel District" aria-labelledby="coastTitle">
+ <div class="marker"><b>2.77</b> km</div>
+ <h2 id="coastTitle">Further down the road</h2>
+ <div class="strip">
+  <figure class="wide"><video data-src="assets/marina.mp4" muted playsinline loop preload="none" poster="assets/marina.webp" aria-hidden="true"></video><figcaption>Grand Marina</figcaption></figure>
+  <figure><img src="assets/neon.webp" alt="The Grand Marina arches in the rain" loading="lazy"><figcaption>Grand Marina, rain</figcaption></figure>
+  <figure><img src="assets/skyline.webp" alt="An orange Zenith X parked on Ocean Drive at sunset" loading="lazy"><figcaption>Ocean Drive</figcaption></figure>
+ </div>
+ <p class="more">Then Sapphire Strait, Crown Heights, Summit Tunnel, Palm Key and the airport, and back round to Sunset Bay.</p>
+</section>
+
+<section class="finish" id="finish" data-at="5730" data-place="Aeroport" data-road="Terminal Approach" aria-labelledby="finishTitle">
+ <small>This page · Your run</small>
+ <h2 id="finishTitle" data-text="Arrived">Arrived</h2>
+ <div class="stats"><div><b id="runTop">0 km/h</b>Top speed</div><div><b id="runTime">0:00</b>On the road</div><div><b id="runDist">5.73 km</b>Distance</div></div>
+ <div class="actions">
+  <a class="cta primary" href="play/index.html"><span>Race for real</span><svg><use href="#go"/></svg></a>
+  <a class="cta" href="https://github.com/overhours/astra/releases/latest/download/ASTRA.exe"><svg><use href="#win"/></svg><span>Download ASTRA.exe</span></a>
+  <a class="cta ghost" href="#start">Back to Sunset Bay</a>
+ </div>
+ <p class="fine">Windows 10 or 11. The app needs the WebView2 runtime, which Windows 11 already has. It is not signed yet, so Windows may say it protected your PC: choose More info, then Run anyway. The browser version needs a desktop browser with WebGL 2 and a keyboard. Spotify lyrics only work in the Windows app.</p>
+ <footer><span>By <a href="https://github.com/overhours">overhours</a></span><a href="https://github.com/overhours/astra/releases/latest">All releases</a><a href="https://github.com/overhours/astra">Source on GitHub</a></footer>
 </section>
 </main>
-<footer><a class="brand" href="#home"><img src="assets/astra.svg" alt="ASTRA"></a><span>By <a href="https://github.com/overhours">overhours</a></span><a href="play/index.html">Play in browser ↗</a><a href="https://github.com/overhours/astra/releases/latest">Releases ↗</a></footer>
-<dialog aria-label="Media viewer"><button class="round close" aria-label="Close viewer" autofocus><svg><use href="#close"/></svg></button>
- <video hidden controls loop playsinline muted></video><img hidden alt=""><div class="caption"><button class="round prev" aria-label="Previous image"><svg><use href="#arrow"/></svg></button><strong></strong><button class="round next" aria-label="Next image"><svg><use href="#arrow"/></svg></button></div>
-</dialog>
 </body>
 </html>
