@@ -14,7 +14,7 @@ import {postprocess} from './post.js'
 import {Race,difficulties,NITRO_RESTART} from './race.js'
 import {createEconomy} from './economy.js'
 import {createShop} from './shop.js'
-import {Trails,trailBonus} from './trails.js'
+import {Trails,COIN} from './trails.js'
 import {coinField} from './coins.js'
 import {Engine} from './audio.js'
 import {traffic} from './traffic.js'
@@ -276,11 +276,10 @@ function chooseLevel(id){
  $('rules').textContent=drift?
   'Steer above 72 km/h to slide. Tap Space for more angle and countersteer to recover. Drift within 2.4 m of traffic to chain passes within '+difficulties[id].combo+' s.':
   'Pass close above 105 km/h to earn a near miss. Chain them within '+difficulties[id].combo+' seconds to multiply your bonus and refill nitro.'
- $('coinRules').textContent='Drive through gold coins to bank them instantly. Collect all five in a trail for +'+trailBonus[id]+' coins.'+(drift?' Drifting doubles each pickup.':'')+' Press U in the menu or garage to upgrade your car.'
+ $('coinRules').textContent='Gold coins are rare. Drive through one to bank +'+COIN+' coins instantly.'+(drift?' Drifting doubles it.':'')+' Press U in the menu or garage to upgrade your car.'
  $('hud').classList.toggle('drift',drift)
  $('trafficLevel').textContent={easy:'Light',normal:'Regular',hard:'Dense'}[id]+' traffic'
  $('chainWindow').textContent=difficulties[id].combo+' s combo window'
- $('trailReward').textContent='+'+trailBonus[id]+' coins per trail'
  save('difficulty',id)
  for(const b of $('difficulty').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.level===id))
  $('record').querySelector('small').textContent=name+' · '+difficulties[id].name+' · Best'
@@ -319,7 +318,7 @@ function begin(){
  trails.reset(level,Date.now()>>>0)
  $('runCoins').textContent='0'
  $('coinNotice').textContent=''
- $('chain').hidden=true
+ $('coinNotice').classList.remove('complete')
  oldBest=best
  mode='drive';dialog=''
  race.reset(level,drift)
@@ -792,17 +791,15 @@ function frame(now){
   for(const p of trails.pickups){
    wallet.earn(p.amount)
    $('runCoins').textContent=trails.earned
-   $('chain').hidden=false
-   for(const [i,pip] of Array.from($('chain').children).entries())pip.classList.toggle('lit',i<p.hits)
-   $('coinNotice').textContent=p.bonus?'Perfect trail  +'+p.bonus:p.drift?'Drift  ×2':'+1'
-   $('coinNotice').classList.toggle('complete',!!p.bonus)
+   $('coinNotice').textContent=(p.drift?'Drift  +':'+')+p.amount
+   $('coinNotice').classList.add('complete')
    replay($('coinNotice'),'paid')
    replay($('runCoins'),'bump')
-   if(mode==='drive')engine.event('coin',p.hits,p.bonus)
+   if(mode==='drive')engine.event('coin',5,true)
   }
-  if(race.elapsed-trails.lastHit>1.35&&!$('chain').hidden){
-   $('chain').hidden=true
+  if(race.elapsed-trails.lastHit>1.35&&$('coinNotice').textContent){
    $('coinNotice').textContent=''
+   $('coinNotice').classList.remove('complete')
   }
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)

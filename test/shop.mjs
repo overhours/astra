@@ -21,6 +21,9 @@ try{
  const click=id=>page.locator('#'+id).click()
  const key=page.keyboard
  await page.goto(pathToFileURL('.test/preview.html').href)
+ // Three rare coins alone can't afford the first part, so start with some savings.
+ await page.evaluate(()=>localStorage['astra.economy']=JSON.stringify({balance:10}))
+ await page.reload()
  await tick(2)
  await click('shopOpen')
  await tick(4)
@@ -30,9 +33,9 @@ try{
  await key.down('Shift')
  for(let i=1;i<=3;i++){
   if(i>1){await key.up('w');await key.up('Shift');await key.press('r');await key.down('w');await key.down('Shift')}
-  for(let j=0;j<13&&+await text('runCoins')<8;j++)await tick(8)
-  assert.equal(await text('runCoins'),'8')
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['astra.economy']).balance),8*i)
+  for(let j=0;j<13&&+await text('runCoins')<5;j++)await tick(8)
+  assert.equal(await text('runCoins'),'5')
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['astra.economy']).balance),10+5*i)
   if(i===1)await shot('perfect')
  }
  await tick(170)
@@ -69,5 +72,5 @@ try{
  await click('shopBack')
  assert.ok(await page.isVisible('#garage'))
  assert.deepEqual(errors,[])
- console.log('Collected three trails, banked across retries, purchased a transmission after crash and verified garage, car switching and reload')
+ console.log('Collected three rare coins, banked across retries, purchased a transmission after crash and verified garage, car switching and reload')
 }finally{await browser.close()}

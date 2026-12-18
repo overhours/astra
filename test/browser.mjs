@@ -35,7 +35,6 @@ try{
  assert.equal(await selected(),'normal')
  assert.match(await text('chainWindow'),/4\.5 s/)
  await click('difficulty [data-level=easy]')
-  assert.equal(await text('trailReward'),'+2 coins per trail')
  await click('start')
  await key.down('w');await wait(1250);await key.up('w')
  assert.match(await text('scoreMode'),/Easy/)
