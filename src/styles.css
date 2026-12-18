@@ -409,10 +409,6 @@ output{color:#ff7b8b;margin-left:.5em}
 #runWallet{display:flex;align-items:center;gap:.52em;margin-top:.45em;padding-top:.35em;border-top:1px solid #fff3;font:800 italic 1.17em Barlow;letter-spacing:.05em;color:#ffde86;text-transform:uppercase;text-shadow:0 1px 5px #0d0619}
 #runCoins{font-size:1.26em}
 #runCoins.bump{animation:bump .29s ease-out}
-#coinNotice{position:absolute;left:100%;white-space:nowrap;opacity:0;background:linear-gradient(105deg,#ffe594,#ffb831);padding:.23em .7em;color:#2b1606;text-shadow:none;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
-#coinNotice:empty{display:none}
-#coinNotice.paid{animation:coinCredit 1.32s ease-out}
-@keyframes coinCredit{0%{opacity:0;transform:translateY(.5em)}12%,74%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-.55em)}}
 #modal #payout{width:100%;padding:.66em 1.1em;gap:.69em;font-size:1.05em;color:#ffda77;margin-top:.65em;letter-spacing:.075em;animation:rise .35s .92s both}
 #payout strong{margin-left:auto;color:white}
 #bankTotal{font:600 .87em Barlow;color:#f1e1c8}
@@ -432,5 +428,5 @@ output{color:#ff7b8b;margin-left:.5em}
  #ride small{font-size:2vw}
  #ride b{font-size:3.4vw}
 }
-main:has(#overlay:not([hidden])) #hud :is(#points,#coinNotice){animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){#points.pop,#coinNotice.paid:not(:empty){animation:none;opacity:1}}
+main:has(#overlay:not([hidden])) #hud #points{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#points.pop{animation:none;opacity:1}}

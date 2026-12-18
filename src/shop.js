@@ -1,6 +1,6 @@
 import {fleet} from './catalogue.js'
 import {upgrades,MAX_LEVEL,roadTest} from './economy.js'
-import {COIN} from './trails.js'
+import {METERS_PER_COIN} from './mileage.js'
 
 const icons={
  speed:'M4 21a10 10 0 1 1 16 0H4Zm8-5 6-8M5 14h2m3-7 .5 2M17 14h2',
@@ -54,7 +54,7 @@ export function createShop({wallet,onClose,onPurchase,onPreview}){
    </div>
    <div id="shopStatus" role="status"></div>
   </div>
-  <div class="shopTip">${coin}<span><b>+${COIN}</b> per pickup</span><span><b>+${2*COIN}</b> while drifting</span></div>`
+  <div class="shopTip">${coin}<span><b>+1</b> every ${METERS_PER_COIN} m driven</span></div>`
  document.querySelector('main').append(root)
  const el=id=>root.querySelector('#shop'+id)
  const choices=[...el('Parts').children],buy=el('Buy')

@@ -14,8 +14,7 @@ import {postprocess} from './post.js'
 import {Race,difficulties,NITRO_RESTART} from './race.js'
 import {createEconomy,roadTest} from './economy.js'
 import {createShop} from './shop.js'
-import {Trails,COIN} from './trails.js'
-import {coinField} from './coins.js'
+import {Mileage,METERS_PER_COIN} from './mileage.js'
 import {Engine} from './audio.js'
 import {traffic} from './traffic.js'
 import {env} from './weather.js'
@@ -36,7 +35,7 @@ const surface=highway(scene),cityStep=city(scene),player=supercar()
 const reflection=reflectionPass(renderer,scene,player.car,surface.road),showTraffic=traffic(scene)
 const post=postprocess(renderer),race=new Race()
 const precip=precipitation(scene)
-const wallet=createEconomy(read,save),trails=new Trails(),showCoins=coinField(scene)
+const wallet=createEconomy(read,save),trails=new Mileage()
 // Pool two moving lights at the nearest lamp pair to put highlights across the paint.
 const lampLights=[-1,1].map(s=>{
  const l=new T.PointLight(0xffcc99,0,22,2)
@@ -284,7 +283,7 @@ function chooseLevel(id){
  $('rules').textContent=drift?
   'Steer above 72 km/h to slide. Tap Space for more angle and countersteer to recover. Drift within 2.4 m of traffic to chain passes within '+difficulties[id].combo+' s.':
   'Pass close above 105 km/h to earn a near miss. Chain them within '+difficulties[id].combo+' seconds to multiply your bonus and refill nitro.'
- $('coinRules').textContent='Gold coins are rare. Drive through one to bank +'+COIN+' coins instantly.'+(drift?' Drifting doubles it.':'')+' Press U in the menu or garage to upgrade your car.'
+ $('coinRules').textContent='You earn a coin every '+METERS_PER_COIN+' m you drive, banked as you go. Press U in the menu or garage to upgrade your car.'
  $('hud').classList.toggle('drift',drift)
  $('trafficLevel').textContent={easy:'Light',normal:'Regular',hard:'Dense'}[id]+' traffic'
  $('chainWindow').textContent=difficulties[id].combo+' s combo window'
@@ -302,7 +301,6 @@ function home(){
  held.clear()
  mode='menu';dialog=''
  engine.stop()
- showCoins()
  fx.clear();marks.clear();player.repair()
  race.reset(level,drift)
  viewFilter.update(camera,false)
@@ -323,13 +321,11 @@ function begin(){
  engine.event(fresh?'start':'retry',race.car.spec.cylinders)
  // From the menu, open on the car and swing in behind it; quick restarts skip this.
  intro=fresh&&config.view!==2?0:introDuration
- trails.reset(Date.now()>>>0)
+ trails.reset()
  $('runCoins').textContent='0'
- $('coinNotice').textContent=''
  oldBest=best
  mode='drive';dialog=''
  race.reset(level,drift)
- trails.update(race)
  followX=0;boostLevel=0;shake=0;wreckTime=0;lastNotice=-1;accumulator=0
  fx.clear();marks.clear();player.repair()
  $('driftMeter').hidden=true
@@ -667,7 +663,6 @@ function positionView(dt){
  climate.update(r.distance,clock,config.light,config.weather)
  precip(race,config,false,player.car.rotation.y)
  viewFilter.update(camera,!r.crashed,r.distance)
- showCoins(r.crashed?null:trails,r,config.quality,camera.position.z)
  // PlaneGeometry starts at the far end. Keep only rows ahead of the camera.
  surface.road.geometry.setDrawRange(0,r.crashed?Infinity:6*Math.ceil((590+viewFilter.back)/2))
  cityStep(r.distance)
@@ -831,24 +826,17 @@ function frame(now){
  const running=mode==='drive'
  if(running){
   poll()
-  const prevBoost=race.boost,prevHit=trails.lastHit
+  const prevBoost=race.boost
   accumulator+=dt
   while(accumulator>=1/120){
    race.step(1/120,keys,event)
-   if(!race.crashed)trails.update(race)
    accumulator-=1/120
   }
-  const p=trails.lastHit
-  if(p!==prevHit){
-   wallet.earn(p.amount)
+  const paid=race.crashed?0:trails.update(race)
+  if(paid){
+   wallet.earn(paid)
    $('runCoins').textContent=trails.earned
-   $('coinNotice').textContent=(p.drift?'Drift  +':'+')+p.amount
-   replay($('coinNotice'),'paid')
    replay($('runCoins'),'bump')
-   if(mode==='drive')engine.event('coin')
-  }
-  if(p&&race.elapsed-p.time>1.35&&$('coinNotice').textContent){
-   $('coinNotice').textContent=''
   }
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)

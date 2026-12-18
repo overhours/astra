@@ -42,7 +42,7 @@ export class Engine{
     channel[i]=(seed/2147483648-1)*scale
    }
   }
-  // Short, inharmonic metal ring shared by pickups and installations.
+  // Short, inharmonic metal ring for installations.
   const ring=this.samples.coin=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.34),ctx.sampleRate)
   const samples=ring.getChannelData(0)
   for(let i=0;i<samples.length;i++){
@@ -123,10 +123,7 @@ export class Engine{
  event(type,a,b){
   if(!this.ctx||!this.enabled)return
   const p=(...args)=>this.play(...args)
-  if(type==='coin'){
-   p('coin',.28,1.888)
-   p('coin',.21,2,0,.075)
-  }else if(type==='install'){
+  if(type==='install'){
    p('latch',.37,.84)
    p('coin',.22,1.26,0,.09)
    p('coin',.19,1.888,0,.154)

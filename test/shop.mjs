@@ -21,14 +21,14 @@ try{
  const click=id=>page.locator('#'+id).click()
  const key=page.keyboard
  await page.goto(pathToFileURL('.test/preview.html').href)
- // Three rare coins alone can't afford the first part, so start with some savings.
- await page.evaluate(()=>localStorage['astra.economy']=JSON.stringify({balance:10}))
+ // Start with some savings so each run's distance pay can be checked against them.
+ await page.evaluate(()=>localStorage['astra.economy']=JSON.stringify({balance:18}))
  await page.reload()
  await tick(2)
  await click('shopOpen')
  await tick(4)
  assert.ok(await page.isDisabled('#shopBuy'))
- assert.match(await page.textContent('.shopTip'),/\+5 per pickup.*\+10 while drifting/)
+ assert.match(await page.textContent('.shopTip'),/\+1 every 100 m driven/)
  assert.equal(await text('shopTest'),'396 → 408 km/h')
  await page.setViewportSize({width:320,height:640})
  await tick(2)
@@ -37,11 +37,14 @@ try{
  await key.press('Escape')
  await key.down('w')
  await key.down('Shift')
+ let saved=18
  for(let i=1;i<=3;i++){
   if(i>1){await key.up('w');await key.up('Shift');await key.press('r');await key.down('w');await key.down('Shift')}
-  for(let j=0;j<13&&+await text('runCoins')<5;j++)await tick(8)
-  assert.equal(await text('runCoins'),'5')
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['astra.economy']).balance),10+5*i)
+  for(let j=0;j<20&&+await text('runCoins')<2;j++)await tick(8)
+  const run=+await text('runCoins')
+  assert.ok(run>=2,'Distance should pay coins')
+  saved+=run
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['astra.economy']).balance),saved)
   if(i===1)await shot('perfect')
  }
  await tick(170)
@@ -96,5 +99,5 @@ try{
  await click('shopBack')
  assert.ok(await page.isVisible('#garage'))
  assert.deepEqual(errors,[])
- console.log('Collected three rare coins, banked across retries, purchased a transmission after crash and verified garage, car switching and reload')
+ console.log('Earned distance coins on three runs, banked across retries, purchased a transmission after crash and verified garage, car switching and reload')
 }finally{await browser.close()}

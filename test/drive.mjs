@@ -34,20 +34,6 @@ function checkSignals(scene,showTraffic,Race){
  return [first,dark,braking,count()-unlit]
 }
 
-function checkPickup(T,coinField,Race,Trails){
- const scene=new T.Scene(),draw=coinField(scene),race=new Race(),trails=new Trails()
- const counts=[]
- for(const t of [0,.1,.41]){
-  race.elapsed=t
-  race.distance=45+t*30
-  race.v=30
-  trails.update(race)
-  draw(trails,race,2)
-  counts.push(scene.children.reduce((n,o)=>n+o.count,0))
- }
- return counts
-}
-
 function checkSpray(T,scene,race,player,precip){
  const cloud=scene.children.find(o=>o.geometry?.attributes.spray)
  const wheel=cloud.geometry.attributes.wheel
@@ -162,7 +148,6 @@ try{
   window.launch={z:camera.position.z,boost:args[3],draws:++draws,elapsed:race.elapsed}
   return draw(...args)
  }`+
-  '\nwindow.checkPickup=()=>('+checkPickup.toString()+')(T,coinField,Race,Trails)'+
   '\nwindow.checkSignals=()=>('+checkSignals.toString()+')(scene,showTraffic,Race)'+
   '\nwindow.lyricPreview=()=>('+lyricPreview.toString()+')(scene,camera,T)'+
   '\nwindow.checkDents=()=>('+checkDents.toString()+')(T,renderer,player)'+
@@ -259,7 +244,6 @@ try{
  assert.ok(await page.locator('#hud').evaluate(el=>el.classList.contains('boost')))
  assert.equal(await page.evaluate(()=>hudWrites()),0,'Unchanged race telemetry should not rewrite the HUD')
  await k.up('Shift')
- assert.deepEqual(await page.evaluate(()=>checkPickup()),[16,16,0],'Pickup fragments should outlast the coin and then clear')
  assert.deepEqual(await page.evaluate(()=>checkSignals()),[1,0,3,4],'Independent indicator, paired brake lamps and high stop lamp')
  const dents=await page.evaluate(()=>window.checkDents())
  for(const [dent,shadow,reset,resetShadow,uploads] of dents){

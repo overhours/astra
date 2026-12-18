@@ -34,9 +34,6 @@ window.lab={renderer,scene,camera,config,race,player,reflection,showTraffic,city
   }
   surface.update(race.distance,race,settings.light==='night'?1:.27)
   cityStep(race.distance);showTraffic(race.traffic,race.elapsed)
-  trails.reset(17)
-  trails.next=race.distance+(settings.coinOffset??36)
-  trails.update(race)
   driveUI()
   document.getElementById('points').hidden=true
   positionView(.05)
