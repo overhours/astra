@@ -42,4 +42,29 @@ for (let p of JSON.parse(process.env.PERF||'[[2,"dry",2],[2,"wet",2],[2,"rain",3
  },p)
  console.log(p,output)
 }
+// The first crash can stall on effects the driver hasn't seen yet. Measure
+// the whole impact frame including the GPU, then compare two quick retries.
+console.log('Impacts',await page.evaluate(()=>{
+ const {renderer,race,frame}=lab,gl=renderer.getContext(),pixel=new Uint8Array(4)
+ let time=performance.now()
+ function tick(){
+  const start=performance.now()
+  frame(time+=1000/60)
+  gl.readPixels(2,2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  return +(performance.now()-start).toFixed(1)
+ }
+ return Array.from({length:3},()=>{
+  lab.begin()
+  lab.draw(112,{velocity:65,quality:2,light:'sunset',weather:'dry',view:0})
+  race.spawnAt=Infinity
+  for(let i=0;i<40;i++)tick()
+  const before=renderer.info.programs.length
+  const target=race.addCar(0,-4.5,0)
+  target.speed=target.desired=target.cruise=17;target.x=.5
+  const hit=tick()
+  if(!race.crashed)throw Error('Missed the test collision')
+  const next=Array.from({length:24},tick)
+  return {hitMs:hit,followingMaxMs:Math.max(...next),newPrograms:renderer.info.programs.length-before}
+ })
+}))
 }finally{await browser.close()}

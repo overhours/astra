@@ -1,8 +1,8 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-// The root index.html is the released game; tests pass another path so they never replace it.
-const out = process.argv[2] ?? 'index.html'
+// The root index.html is the released game. Replacing it requires an explicit path.
+export const out = process.argv[2] ?? '.test/preview.html'
 const read = path => readFileSync(path, 'utf8')
 const built = await build({entryPoints:['src/main.js'],bundle:true,format:'iife',minify:true,write:false,legalComments:'inline'})
 let css = (read('src/styles.css')+'\n'+read('src/shop.css')).replace(/fontfile\(([-\w]+)\)/g, (_, id)=>{

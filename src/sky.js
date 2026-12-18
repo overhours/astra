@@ -82,7 +82,7 @@ export const skyCode=`
   return vec2(.5+(atan(d.x,-d.z)+heading*.83+weatherTime*.0009)/6.283185,
    max(.001,asin(clamp(d.y,-1.,1.))*.63662));
  }
- vec3 skyColour(vec3 dir){
+ vec3 skyColour(vec3 dir,float diskVisibility){
   float h=max(0.,dir.y);
   float distanceToSun=length(dir-sun);
   float bright=exp(-distanceToSun*3.7);
@@ -103,7 +103,7 @@ export const skyCode=`
   c+=sky_glow*solar*exp(-abs(dir.y-sun.y)*63.)*.118*exp(-distanceToSun*2.6);
   float disk=1.-smoothstep(.033,.034,distanceToSun+nightSky*.012);
   float visibility=(1.-smoothstep(.15,.964,depth)*.803)*(1.-rain*.994);
-  c+=mix(vec3(16.,12.,6.33),vec3(1.73,2.1,2.7),nightSky)*disk*visibility;
+  c+=mix(vec3(16.,12.,6.33),vec3(1.73,2.1,2.7),nightSky)*disk*visibility*diskVisibility;
   if(nightSky>.07){
    vec2 p=skyCoord(dir)*vec2(1080.,320.);
    float star=fract(sin(dot(floor(p),vec2(12.98,78.23)))*4375.55);
@@ -113,6 +113,7 @@ export const skyCode=`
   c=mix(c,sky_mist,1.-smoothstep(-.104,-.006,dir.y));
   return c;
  }
+ vec3 skyColour(vec3 dir){return skyColour(dir,1.);}
 `
 // The far shore is placed at optical infinity. The detailed waterfront
 // comes from the towers, yachts and piers in the foreground.
@@ -129,37 +130,63 @@ function distantCoast(){
    c.lineTo(w,h);c.closePath()
    c.fillStyle=['#310000','#480000','#610000'][i];c.fill()
   }
-  for(let j=0;j<2;j++)for(let x=0;x<w;){
-   const width=Math.floor(3+rand()*12)
-   const top=43+Math.floor(rand()**2*151+Math.sin(x*.059)*29+64*Math.pow(Math.max(0,Math.cos(x*.01534)),8))
-   const r=113+rand()*58+j*60
-   c.fillStyle='rgb('+r+',4,0)';c.fillRect(x,h-top,width,top)
-   if(rand()>.44){
-    c.fillRect(x+width*.21,h-top-6,width*.58,7)
-    c.fillRect(x+width*.4,h-top-17,.88,14)
-    if(rand()>.6){
-     c.fillStyle='#cf015a';c.fillRect(x+width*.4,h-top-17,1,1.62)
+  // Group high-rises around a few centres. The foreground is a continuous
+  // lower quay, so there are dark gaps between clusters above the water.
+  for(let band=0;band<3;band++)for(let x=0;x<w;){
+   const angle=x/w*Math.PI*2
+   const centre=(.5+.5*Math.cos(angle*11+.8*Math.sin(angle*7)))**3
+   const width=Math.floor(9+rand()*18+band*4)
+   const height=Math.floor(band===2?23+rand()*43:48+rand()**1.6*(56+centre*163))
+   const r=Math.floor(104+49*band+rand()*38)
+   const rect=(x,y,w,h,red=r,green=0,blue=0)=>{
+    c.fillStyle='rgb('+red+','+green+','+blue+')';c.fillRect(x,y,w,h)
+   }
+   const y=h-height,corner=Math.floor(width*(.18+rand()*.27))
+   rect(x,y,width,height)
+   rect(x,y,corner,height,r*.72)
+   const step=rand()>.45?4:6
+   for(let floor=y+3;floor<h;floor+=step){
+    const lit=rand()
+    if(lit<.27)continue
+    for(let k=1;k<width-2;k+=3){
+     if(rand()>lit)continue
+     rect(x+k,floor,2,1.4,k<corner?r*.72:r,72+rand()*182)
     }
    }
-   c.fillStyle='rgb('+Math.floor(r*.73)+',3,0)'
-   c.fillRect(x,h-top,width*.27,top)
-   if(width>9){
-    c.fillStyle='rgb('+r+',115,0)'
-    c.fillRect(x,h-top+1,width,.91)
-    c.fillRect(x+width-1,h-top,1,top*.63)
-   }
-   for(let y=h-top+3;y<h;y+=4)for(let k=1;k<width-1;k+=2.5){
-    if(rand()>.56)continue
-    c.fillStyle='rgb('+r+','+Math.floor(94+rand()*154)+',0)'
-    c.fillRect(x+k,y,rand()*2,1.26)
-   }
-   x+=width+rand()*9
+   if(height>100){
+    const crown=5+Math.floor(rand()*14)
+    rect(x+2,y-crown,width-4,crown,r*.87)
+    rect(x+2,y-crown,width-4,1,r,164)
+    if(rand()>.49){
+     const mast=x+Math.floor(width*.55)
+     rect(mast,y-crown-14,1,14)
+     rect(mast,y-crown-15,1,2,r,0,220)
+    }else rect(x+width-2,y,1,height*.63,r,108)
+   }else rect(x+corner,y,width-corner,1,r,82)
+   x+=width+(band===2?-2:Math.floor(rand()*14))
   }
  })
  tex.colorSpace=T.NoColorSpace;tex.wrapS=T.RepeatWrapping
  return tex
 }
 export const skyline=distantCoast()
+export const coastSource=`
+ uniform sampler2D coastTex;
+ vec3 coastAt(vec3 dir){
+  float elevation=dir.y-seaSlope*dir.z;
+  vec2 uv=vec2(.5+(atan(dir.x,-dir.z)+heading)/6.283185,clamp((elevation+.024)*3.84,0.,1.));
+  return texture2D(coastTex,uv).rgb;
+ }
+ vec3 horizon(vec3 dir,float diskVisibility){
+  vec3 coast=coastAt(dir);
+  vec3 sky=skyColour(dir,diskVisibility);
+  float upper=1.-smoothstep(.164,.293,dir.y);
+  vec3 color=mix(vec3(.134,.156,.246),vec3(.009,.012,.033),night);
+  float alpha=coast.r*(.67+.27*night)*upper*(1.-rain*.52);
+  vec3 layer=mix(sky,color,alpha);
+  return layer+night*(vec3(.76,.44,.25)*coast.g+vec3(1.,.012,.015)*coast.b*1.72);
+ }
+`
 export function skyDome(scene,renderer){
  const skyMap=clouds(renderer)
  env.cloudMap.value=skyMap.texture
@@ -172,21 +199,10 @@ export function skyDome(scene,renderer){
    gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
    gl_Position.z=gl_Position.w;
   }`,
-  fragmentShader:envSource+skyCode+`
+  fragmentShader:envSource+skyCode+coastSource+`
   varying vec3 ray;
-  uniform sampler2D coastTex;
   void main(){
-   vec3 dir=normalize(ray);
-   vec2 point=vec2(.5+(atan(dir.x,-dir.z)+heading)/6.283185,
-    clamp((dir.y+.036+.025*dir.z)*3.84,.0,1.));
-   vec3 coast=texture2D(coastTex,point).rgb;
-   vec3 sky=skyColour(dir);
-   float upper=1.-smoothstep(.164,.293,dir.y);
-   vec3 color=mix(vec3(.184,.206,.296),vec3(.009,.012,.033),night);
-   float alpha=coast.r*(.63+.31*night)*upper*(1.-rain*.52);
-   vec3 layer=mix(sky,color,alpha);
-   layer+=night*(vec3(.64,.381,.23)*coast.g+vec3(1.,.012,.015)*coast.b*1.72);
-   gl_FragColor=vec4(layer,1.);
+   gl_FragColor=vec4(horizon(normalize(ray),1.),1.);
    #include <colorspace_fragment>
   }`
  })

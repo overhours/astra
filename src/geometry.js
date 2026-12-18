@@ -67,7 +67,10 @@ export function pack(root){
  root.traverse(o=>{
   if(!o.isMesh)return
 
-  let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+  // Keep shared vertices through packing so a smooth panel is bent and lit
+  // once per vertex. Rounded boxes arrive as loose triangles.
+  const g=new T.BufferGeometry().copy(o.geometry)
+  if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
   g.applyMatrix4(o.matrixWorld)
   if(!groups.has(o.material))groups.set(o.material,[])
   groups.get(o.material).push(g)
@@ -144,10 +147,3 @@ export const glowTexture=canvasMap(128,128,(c)=>{
  ;[[0,1],[.07,.74],[.18,.41],[.45,.12],[1,0]].forEach(([n,v])=>g.addColorStop(n,'rgba(255,255,255,'+v+')'))
  c.fillStyle=g;c.fillRect(0,0,128,128)
 })
-export function glow(parent,x,y,z,w,h,color,opacity){
- let m=new T.SpriteMaterial({map:glowTexture,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
- const p=new T.Sprite(m)
- p.position.set(x,y,z);p.scale.set(w,h,1)
- parent.add(p)
- return p
-}

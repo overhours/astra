@@ -11,7 +11,25 @@ export function crashEffects(scene){
  const chip=new T.TetrahedronGeometry(1).scale(1,.35,.8)
  const shardMesh=new T.InstancedMesh(chip,new T.MeshStandardMaterial({roughness:.25,metalness:.4}),SHARDS)
  shardMesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(SHARDS*3),3)
- for(const o of [sparkMesh,shardMesh]){o.frustumCulled=false;o.count=0;scene.add(o)}
+ for(const o of [sparkMesh,shardMesh]){
+  o.frustumCulled=false;o.visible=false;o.count=0
+  o.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  o.instanceColor.setUsage(T.DynamicDrawUsage)
+  scene.add(o)
+ }
+ // Keep empty pools out of the render passes. Only the live prefix changed.
+ function upload(attribute,count){
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0,count*attribute.itemSize)
+  attribute.needsUpdate=true
+ }
+ function flush(mesh,count){
+  mesh.visible=count>0;mesh.count=count
+  if(count){
+   upload(mesh.instanceMatrix,count)
+   upload(mesh.instanceColor,count)
+  }
+ }
  const flash=new T.PointLight(0xff8a3a,0,9,2)
  scene.add(flash)
  // Smoke: soft round points that swell, rise and drift back with the road.
@@ -137,7 +155,7 @@ export function crashEffects(scene){
   }
   smokeCloud.visible=m>0
   smokeGeo.setDrawRange(0,m)
-  for(const a of ['position','size','alpha'])smokeGeo.attributes[a].needsUpdate=true
+  if(m)for(const a of ['position','size','alpha'])upload(smokeGeo.attributes[a],m)
   for(let i=parts.length-1;i>=0;i--){
    const q=parts[i],o=q.obj
    q.life-=dt
@@ -145,10 +163,13 @@ export function crashEffects(scene){
    o.position.addScaledVector(q.v,dt)
    
    o.rotation.x+=q.w.x*dt;o.rotation.y+=q.w.y*dt;o.rotation.z+=q.w.z*dt
-   const low=q.bounds.setFromObject(o,true).min.y
-   if(low<.01){
-    o.position.y+=.01-low;q.v.y=Math.abs(q.v.y)*.31;q.w.multiplyScalar(.58)
-    q.v.x*=.6;q.v.z+=(roadSpeed-q.v.z)*.4
+   // Check individual vertices only when the wing's bounds reach the road.
+   if(q.bounds.setFromObject(o).min.y<.01){
+    const low=q.bounds.setFromObject(o,true).min.y
+    if(low<.01){
+     o.position.y+=.01-low;q.v.y=Math.abs(q.v.y)*.31;q.w.multiplyScalar(.58)
+     q.v.x*=.6;q.v.z+=(roadSpeed-q.v.z)*.4
+    }
    }
    if(q.life<=0||o.position.z>60){scene.remove(o);parts.splice(i,1)}
   }
@@ -179,9 +200,7 @@ export function crashEffects(scene){
    c.setRGB((2.2+2.2*t)*twinkle,(.45+1.9*t*t)*twinkle,.5*t*t*t*twinkle)
    sparkMesh.setColorAt(n++,c)
   }
-  sparkMesh.count=n
-  sparkMesh.instanceMatrix.needsUpdate=true
-  sparkMesh.instanceColor.needsUpdate=true
+  flush(sparkMesh,n)
   n=0
   for(const s of shard){
    if(s.life<=0 || (s.life-=dt)<=0)continue
@@ -198,9 +217,7 @@ export function crashEffects(scene){
    shardMesh.setMatrixAt(n,obj.matrix)
    shardMesh.setColorAt(n++,s.c)
   }
-  shardMesh.count=n
-  shardMesh.instanceMatrix.needsUpdate=true
-  shardMesh.instanceColor.needsUpdate=true
+  flush(shardMesh,n)
  }
  function clear(){
   for(const s of spark)s.life=0
@@ -209,7 +226,18 @@ export function crashEffects(scene){
   smokeCloud.visible=false;smokeGeo.setDrawRange(0,0)
   for(const q of parts)scene.remove(q.obj)
   parts.length=0
-  smokeDebt=0;glow=0;flash.intensity=0;sparkMesh.count=shardMesh.count=0
+  smokeDebt=0;glow=0;flash.intensity=0
+  flush(sparkMesh,0);flush(shardMesh,0)
  }
- return {burst,grind,smoke,throwPart,update,clear}
+ // Some drivers build the pipeline on the first draw even after linking.
+ // Submit one clipped instance and a transparent puff during the first menu frame.
+ function prime(){
+  const offscreen=new T.Matrix4().makeTranslation(0,-1000,0)
+  for(const mesh of [sparkMesh,shardMesh]){
+   mesh.setMatrixAt(0,offscreen)
+   flush(mesh,1)
+  }
+  smokeCloud.visible=true;smokeGeo.setDrawRange(0,1)
+ }
+ return {burst,grind,smoke,throwPart,update,clear,prime}
 }

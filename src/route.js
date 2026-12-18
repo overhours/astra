@@ -69,6 +69,9 @@ export function gradeAt(z){
  const b=pathUniforms.curveB.value
  return 4.7*offset(-z/141,b,0)+1.07*offset(-z/81,b,2)
 }
+// Elevation of mean sea level relative to the highway at this kilometre.
+export const seaLevelAt=m=>-7.34-4.7*Math.sin(m/141)-1.07*Math.sin(m/81)
+export const roadSlopeAt=m=>4.7/141*Math.cos(m/141)+1.07/81*Math.cos(m/81)
 export const pathSource=`
  uniform vec4 curveA,curveB;
  float shiftAt(float s,vec2 p){

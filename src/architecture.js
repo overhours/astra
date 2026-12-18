@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {basic,paint,canvasMap,randomSeed,box,rod,pack,mesh,batch,transform} from './geometry.js'
 import {env,envSource} from './weather.js'
-import {skyCode,skyline} from './sky.js'
-import {onBridge,coastline,bend,local} from './route.js'
+import {skyCode,skyline,coastSource} from './sky.js'
+import {onBridge,coastline,bend,local,seaLevelAt} from './route.js'
 
 // A window atlas stores lamp strength in red, glass tint in green and the
 // structural frame in blue. Parallax between glass and the room is evaluated
@@ -49,7 +49,7 @@ function officeAtlas(){
 const atlas=officeAtlas()
 const wall=basic(0xffffff)
 wall.onBeforeCompile=s=>{
- Object.assign(s.uniforms,env,{offices:{value:atlas},facades:{value:skyline}})
+ s.uniforms.offices={value:atlas}
  s.vertexShader='varying vec3 towerNormal,towerPoint;varying vec2 panel;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    towerPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -60,9 +60,9 @@ wall.onBeforeCompile=s=>{
    panel=vec2(uv.x*8.*length(instanceMatrix[0].xyz),position.y*.308*scale);
    panel+=vec2(5.,2.)*floor(abs(instanceMatrix[3].x)*.755);
  `)
- s.fragmentShader=envSource+skyCode+`
+ s.fragmentShader=`
   varying vec3 towerNormal,towerPoint;varying vec2 panel;
-  uniform sampler2D offices,facades;
+  uniform sampler2D offices;
  `+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(towerPoint-cameraPosition);
    vec3 plane=normalize(towerNormal);
@@ -78,8 +78,8 @@ wall.onBeforeCompile=s=>{
    // Reuse the horizon panorama as a local reflection probe. Slight changes
    // of alignment between panes break up the reflected roofline.
    float azimuth=atan(dir.x,-dir.z)+heading;
-   vec2 probe=vec2(.5+azimuth*.159155+glass.g*.002,clamp(.094+dir.y*1.58,0.,1.));
-   vec3 blocks=texture2D(facades,probe).rgb;
+   vec2 probe=vec2(.5+azimuth*.159155+glass.g*.002,clamp(.094+(dir.y-seaSlope*dir.z)*1.58,0.,1.));
+   vec3 blocks=texture2D(coastTex,probe).rgb;
    vec3 sky=skyColour(dir);
    vec3 shade=vec3(.018,.023,.041)*dayLight+sky_mist*.044;
    float cover=max(1.-smoothstep(-.05,.03,dir.y),blocks.r);
@@ -90,39 +90,80 @@ wall.onBeforeCompile=s=>{
    float grazing=pow(max(0.,dot(dir,sun)),32.);
    vec3 mirror=(reflection*(.34+rim*.475)+layer*.39)*outgoingLight*tint;
    mirror+=sky_glow*grazing*solar*(.176+glass.g*.6);
-   mirror*=.61+.39*towerAO;
+   mirror*=(.54+.46*towerAO)*(.76+.24*max(0.,dot(plane,sun)));
    mirror+=sky_glow*solar*pow(max(0.,dot(dir,sun)),420.)*(.48+glass.g);
    mirror*=1.-.27*glass.b;
    float on=room.r*smoothstep(.04,.23,room.r);
    float lit=mix(.045,1.,max(night,(1.-smoothstep(.13,.63,sun.y))*.53));
    vec3 led=mix(vec3(1.,.553,.301),vec3(.576,.794,1.),smoothstep(.54,.821,room.g));
-   mirror+=on*led*lit*(1.97-.64*rim)*(1.-.82*glass.b);
+   mirror+=on*led*lit*(1.69-.64*rim)*(1.-.82*glass.b);
    vec3 frame=vec3(.011,.016,.024)+pow(glass.g,2.)*(.27+.42*dayLight)*sky_mist;
    outgoingLight=mix(mirror,frame,glass.b);
    #include <opaque_fragment>
  `)
 }
-const cladding=paint(0x756f81,.46,.45)
-const stone=paint(0xb2acac,.27,.55)
-const iron=paint(0x25283b,.4,.48)
+// All three finishes share one draw per building type.
+const trim=paint(0xffffff,.39,.48,{vertexColors:true})
+const cladding=basic(0x756f81),stone=basic(0xb2acac),iron=basic(0x25283b)
+function packBuilding(root){
+ for(const piece of root.children){
+  if(piece.material!==cladding&&piece.material!==stone&&piece.material!==iron)continue
+  const colour=piece.material.color
+  const g=piece.geometry
+  const rgb=new T.BufferAttribute(new Uint8Array(g.attributes.position.count*3),3,true)
+  for(let i=0;i<rgb.count;i++)rgb.setXYZ(i,colour.r,colour.g,colour.b)
+  g.setAttribute('color',rgb)
+  piece.material=trim
+ }
+ return pack(root)
+}
 const antenna=basic(0xff2652)
 const edgeGlow=basic(0xffffff)
 edgeGlow.onBeforeCompile=s=>{
- Object.assign(s.uniforms,env)
- s.fragmentShader=envSource+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
   outgoingLight*=.65+night*3.82+rain*.6;
   #include <opaque_fragment>
  `)
 }
 antenna.color.multiplyScalar(4.5)
+const far=410
+// Fade the entire building, including the trim, into the actual sky behind it.
+// Only the far band needs a second sky sample. Swap instances past that band.
+for(const material of [wall,trim,antenna,edgeGlow]){
+ bend(material,true)
+ const compile=material.onBeforeCompile
+ material.onBeforeCompile=function(s,renderer){
+  compile.call(this,s,renderer)
+  Object.assign(s.uniforms,env,{coastTex:{value:skyline}})
+  const vary='varying vec3 blockRay; varying float blockRange;\n'
+  s.vertexShader=vary+s.vertexShader.replace('#include <fog_vertex>',`
+   #include <fog_vertex>
+   blockRay=pathPoint.xyz-cameraPosition;
+   blockRange=-instanceMatrix[3].z;
+  `)
+  s.fragmentShader=envSource+skyCode+coastSource+vary+s.fragmentShader.replace('#include <fog_fragment>',`
+   #ifdef FOG_EXP2
+    vec3 ray=normalize(blockRay);
+    float depth=length(blockRay)*fogDensity*(.77-.27*max(0.,ray.y));
+    vec3 mist=mix(fogColor,sky_sky,.38*smoothstep(.015,.36,ray.y));
+    gl_FragColor.rgb=mix(mist,gl_FragColor.rgb,exp(-depth*depth));
+    if(blockRange>335.){
+     float fade=smoothstep(335.,${far}.,blockRange);
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon(ray,smoothstep(.96,1.,fade)),fade);
+    }
+   #endif
+  `)
+ }
+}
 const accents=[0xffbe78,0xffd89c,0x62ccff,0x9971ff,0xff4961,0xd5dcff].map(v=>new T.Color(v))
+const hotelFloors={0:12,2:19,8:8}
 function tower(style){
  const root=new T.Group()
  const circular=style===2||style===5||style===8
  const spire=style===1||style===4
  function level(w,d,y,h,material,x=0,z=0){
   if(circular){
-   const part=mesh(root,new T.CylinderGeometry(w/2,w/2,h,24,1,material!==wall&&h<.6),material,x,y+h/2,z)
+   const part=mesh(root,new T.CylinderGeometry(w/2,w/2,h,24,1,material===edgeGlow),material,x,y+h/2,z)
    part.scale.z=d/w
    if(material===wall){
     const uv=part.geometry.attributes.uv
@@ -145,10 +186,14 @@ function tower(style){
   }
   total+=h
  }
- if(style===0||style===2||style===8){
-  for(let i=1;i<19;i++){
-   level(style===8?26:24.98,22.25,i*5.255,.292,style===2?iron:stone)
-   if(i%6===0)level(25.18,22.33,i*5.255+.291,.137,edgeGlow)
+ const floors=hotelFloors[style]
+ if(floors){
+  // The slabs line up with the sills in the window atlas, even on short hotels.
+  const pitch=100/floors
+  for(let i=2;i<floors;i++){
+   const y=i*pitch,w=style===8?27.7:26.4
+   level(w,23.6,y,pitch*.082,stone)
+   if(i%4===0)level(w+.08,23.68,y+.02*pitch,pitch*.03,edgeGlow)
   }
  }
  if(style===3||style===6){
@@ -207,13 +252,23 @@ function tower(style){
    g.computeVertexNormals()
   }
  }
- return pack(root)
+ return packBuilding(root)
 }
 
 // The outer blocks keep the same glass shader, but use a stepped silhouette
 // instead of hundreds of balcony edges hidden behind the nearer street.
-function backdrop(){
+function backdrop(terraced){
  const root=new T.Group()
+ if(terraced){
+  for(let i=0;i<4;i++){
+   const w=30-5*i,y=[0,48,72,89,100]
+   box(root,wall,w,y[i+1]-y[i],19,2*i,(y[i]+y[i+1])/2,0)
+   box(root,iron,w+.6,1.35,19.6,2*i,y[i+1]-.67,0)
+   box(root,edgeGlow,w+.7,.39,19.7,2*i,y[i+1]-.27,0)
+  }
+  box(root,iron,7,5,10,6,102,0)
+  return packBuilding(root)
+ }
  box(root,wall,24,76,21,0,38,0)
  box(root,wall,18,24,17,1.8,88,0)
  box(root,edgeGlow,24.2,.44,21.2,0,76,0)
@@ -223,23 +278,18 @@ function backdrop(){
   box(root,iron,.75,76,.69,11.8*s,38,10.5)
   box(root,edgeGlow,.29,24,.21,1.8+8.9*s,88,8.55)
  }
- return pack(root)
+ return packBuilding(root)
 }
 const tint=new T.Color()
 export function architecture(scene){
- const list=Array.from({length:9},(_,i)=>{
-  const b=batch(scene,tower(i),68)
-  b.list.forEach(o=>bend(o.material,true))
-  return b
- })
- const outer=batch(scene,backdrop(),80)
- outer.list.forEach(o=>bend(o.material,true))
+ const list=Array.from({length:9},(_,i)=>batch(scene,tower(i),68))
+ const outer=[batch(scene,backdrop(false),80),batch(scene,backdrop(true),80)]
  const plinth=new T.Group()
  box(plinth,iron,29.1,15,26.8,0,-7.38,0)
  box(plinth,stone,29.6,.83,27.4,0,.43,0)
  box(plinth,edgeGlow,29.9,.143,27.75,0,.66,0)
- const bases=batch(scene,pack(plinth),150)
- bases.list.forEach(o=>bend(o.material,true))
+ const bases=batch(scene,packBuilding(plinth),150)
+ const all=[...list,...outer,bases]
  let rows=3
  return {
   detail(n){rows=n===0?2:3},
@@ -247,7 +297,7 @@ export function architecture(scene){
    for(let band=0;band<rows;band++){
     const step=[34,39,44][band]
     const first=Math.floor(m/step)-3
-    for(let i=first;i<=first+Math.ceil((band===0?470:555)/step);i++)for(const side of [-1,1]){
+    for(let i=first;i*step+band*18<m+far;i++)for(const side of [-1,1]){
      const where=i*step+band*18
      if(scene.userData.view.active&&m-where>scene.userData.view.back+34)continue
      const r=randomSeed((i*71971+32027*band+side*981389)^0x23aef36a)
@@ -257,8 +307,13 @@ export function architecture(scene){
      if((section>5790&&section<6117&&side>0&&band<2)||(side<0&&Math.abs(section-1072)<66&&band<2))continue
      if(ocean&&(!band||band===1||bridge&&i%3))continue
      let x=(band*36+36+r()*13)*side,z=m-where-r()*6-5
+     if(z<=-far)continue
      let h=band===0?.142+r()**2*.847:.33+r()**2*1.58
+     const marina=section>=1920&&section<3600
+     if(!band&&marina&&i%3!==0)style=[0,2,8][style%3]
+     if(!band&&section>=1090&&section<1580)style=[1,3,4,6,7][style%5]
      if(band===0&&i%5===0)h=.183
+     else if(!band&&hotelFloors[style])h=hotelFloors[style]/30.8
      if(ocean){h=.21+r()*.72;x+=side*(65+r()*65)}
      if(local(where)>5730&&side>0&&band<2)h*=.29
      // Leave the setting sun visible down the first sightline.
@@ -268,16 +323,18 @@ export function architecture(scene){
      if(side>0&&i===3&&band===0){h=.299;style=1;x=48}
      if(side<0&&i===3&&band===0){h=.53;style=5}
      const width=.71+r()*.36
-     const accent=accents[Math.floor(r()*accents.length)]
+     const accent=accents[Math.floor(r()*(marina?3:accents.length))]
      tint.setHSL(.53+r()*.275,.11+r()*.36,.665+r()*.313)
      const simple=band===2||(band===1&&(rows===2||style===0||style===2||style===8))
-     const b=simple?outer:list[style]
+     const b=simple?outer[style%2]:list[style]
      const yaw=(r()-.5)*.62
-     b.add(transform(x,-5,z,h,yaw,width,simple?width*(.72+.54*r()):width),tint,wall,accent,edgeGlow)
-     if(!band)bases.add(transform(x,-5,z,1,yaw,width,width),accent,edgeGlow)
+     const depth=simple?width*(.72+.54*r()):width
+     const y=ocean?seaLevelAt(m-z)+1:-5
+     b.add(transform(x,y,z,h,yaw,width,depth),tint,wall,accent,edgeGlow)
+     if(ocean||!band)bases.add(transform(x,y,z,1,yaw,ocean?width*1.43:width,ocean?depth*1.4:width),accent,edgeGlow)
     }
    }
-   list.forEach(b=>b.flush());outer.flush();bases.flush()
+   all.forEach(b=>b.flush())
   }
  }
 }

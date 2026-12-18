@@ -1,7 +1,12 @@
 import * as T from 'three'
 import {randomSeed,canvasMap,clamp} from './geometry.js'
 import {env,envSource} from './weather.js'
-import {pathUniforms,pathSource} from './route.js'
+import {pathUniforms,pathSource,tunnelLight,inTunnel} from './route.js'
+
+export function surfaceWater(condition,distance){
+ const wet=condition==='rain'?1:condition==='wet'?.36:0
+ return wet*(1-.91*tunnelLight(distance))
+}
 
 // A fixed-volume particle field is sampled in travelling road coordinates.
 // The camera can be rotated or paused without destroying continuity.
@@ -97,9 +102,9 @@ function plume(scene){
    varying float opacity;
    void main(){
     float age=fract(weatherTime*(2.16+seed.z*1.424)+seed.w);
-    float dist=age*wheel.w*spray.w*(.068+seed.y*.161);
+    float dist=age*wheel.w*(.068+seed.y*.161);
     float y=.11+age*(.146+seed.x*.548)+.296*sin(age*3.14);
-    vec3 pos=vec3(wheel.x+age*(seed.z-.5)*1.99+dist*spray.y,y,wheel.y+dist);
+    vec3 pos=vec3(wheel.x+age*(seed.z-.5)*spray.w+dist*spray.y,y,wheel.y+dist);
     pos.xy+=roadAt(pos.z);
     vec4 view=viewMatrix*vec4(pos,1.);
     float w=(.144+1.67*age)*(.8+seed.x*.85);
@@ -126,40 +131,48 @@ function plume(scene){
  const cloud=new T.Mesh(g,mat)
  cloud.layers.set(2);cloud.frustumCulled=false;cloud.renderOrder=40
  scene.add(cloud)
- return (race,condition)=>{
+ return (race,condition,yaw)=>{
+  if(!race){cloud.visible=false;return}
   let n=0
-  const wet=condition==='rain'?1:condition==='wet'?.36:0
-  const vap=wet*(1.-.91*env.tunnel.value)
-  function wheels(x,z,track,yaw,speed,braking,reverse=false){
-   const slide=braking&&speed>31?.61:0
+  function wheels(x,z,track,rear,angle,wake,speed,braking,slip=0){
+   // The outlets rotate with the axle. The wake trails the direction of travel,
+   // which can differ substantially from the nose during a drift.
+   const sn=Math.sin(angle),cs=Math.cos(angle)
+   x+=rear*sn;z+=rear*cs
+   const vap=surfaceWater(condition,race.distance-z)
+   const slide=braking&&!slip&&speed>31?.61*(1-vap):0
    const density=clamp(vap*clamp((speed-5)/38)+slide,0,1.36)
    if(density<.012||n>max-2)return
    for(const s of [-1,1]){
-    wheel.setXYZW(n,x+s*track,z,density,speed)
-    spray.setXYZW(n,(braking?.824:.32)*(reverse?0:1),yaw+s*.042,slide,reverse?-1:1)
+    wheel.setXYZW(n,x+s*track*cs,z-s*track*sn,density,speed)
+    spray.setXYZW(n,braking?.824:.32,wake+s*.042,slide,1.99+2.7*slip)
     n++
    }
   }
-  wheels(race.x,1.83,.867,-race.vx/(race.v+24),race.v,race.braking)
-  if(wet>0)for(const car of race.traffic){
+  const spec=race.car.spec
+  const wake=-(race.crashed?race.wx:race.vx)/(race.v+8)
+  wheels(race.x,0,spec.track[1],spec.rear,yaw,wake,race.v,race.braking,race.drifting?Math.abs(race.slipAngle):0)
+  if(condition!=='dry')for(const car of race.traffic){
    if(!car.active||car.z>6||car.z< -58)continue
-   const tail=car.z+(car.oncoming?-1:1)*car.l*.392
-   wheels(car.x,tail,car.w*.431,car.turn,Math.abs(car.speed),car.braking,car.oncoming)
+   const rear=car.type===3?3.541:car.l*.311
+   wheels(car.x,car.z,car.w*.5-.14,rear,car.turn,car.turn,car.speed,car.braking)
   }
   cloud.visible=n>0
   g.instanceCount=n*one
-  wheel.needsUpdate=true;spray.needsUpdate=true
+  if(n){wheel.needsUpdate=true;spray.needsUpdate=true}
  }
 }
 
 export function precipitation(scene){
  const velocity={value:0}
  const drops=rainfield(scene,velocity),mist=plume(scene)
- return (race,settings,still=false)=>{
+ return (race,settings,still=false,yaw=0)=>{
   const enabled=settings.particles!==false
   velocity.value=race.v
-  drops.visible=enabled&&env.rain.value>.5&&env.tunnel.value<1
+  // Keep the rain beyond the portal visible from inside. The shader clips
+  // individual drops to the tunnel mouth throughout the crossing.
+  drops.visible=enabled&&env.rain.value>.5&&!inTunnel(race.distance,-35)
   drops.geometry.instanceCount=settings.quality===0?3300:settings.quality===1?6170:9800
-  mist(enabled&&!still?race:{v:0,vx:0,x:0,traffic:[]},settings.weather)
+  mist(enabled&&!still?race:null,settings.weather,yaw)
  }
 }

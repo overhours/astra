@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {crashEffects} from '../src/sparks.js'
 
+test('empty effects stay idle and a crash uploads only the live instances',()=>{
+ const scene=new T.Scene(),fx=crashEffects(scene)
+ const pools=scene.children.filter(o=>o.isInstancedMesh)
+ const smoke=scene.children.find(o=>o.isPoints).geometry.attributes.position
+ const versions=()=>[smoke.version,...pools.flatMap(o=>[o.instanceMatrix.version,o.instanceColor.version])]
+ const initial=versions()
+ fx.update(.01,48)
+ assert.deepEqual(versions(),initial)
+ fx.burst(new T.Vector3(0,.6,-2),new T.Vector3(0,0,1),22,new T.Color('red'))
+ fx.update(.01,48)
+ for(const o of pools){
+  assert.ok(o.visible&&o.count>0)
+  for(const attr of [o.instanceMatrix,o.instanceColor]){
+   assert.deepEqual(attr.updateRanges,[{start:0,count:o.count*attr.itemSize}])
+  }
+ }
+ const last=versions()
+ fx.clear();fx.update(.01,48)
+ assert.deepEqual(versions(),last)
+ assert.ok(pools.every(o=>!o.visible&&o.count===0))
+})
+
 test('expired smoke never uploads invalid alpha to the HDR or mirror pass',()=>{
  const scene=new T.Scene(),fx=crashEffects(scene)
  const g=scene.children.find(o=>o.isPoints).geometry
@@ -44,6 +66,9 @@ import {skidMarks} from '../src/skid.js'
 test('restart removes detached parts, skid marks and smoke from the scene',()=>{
  const scene=new T.Scene(),fx=crashEffects(scene),marks=skidMarks(scene),r=new Race()
  const original=scene.children.length
+ fx.prime();marks.prime()
+ fx.clear();marks.clear()
+ assert.ok(scene.children.every(o=>o.isLight||!o.visible))
  fx.throwPart(new T.Mesh(new T.BoxGeometry(2,.1,.2)),new T.Vector3(0,0,1),21)
  fx.smoke(new T.Vector3(),1,.5)
  fx.update(.02,14)

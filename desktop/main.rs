@@ -30,7 +30,7 @@ use wry::{
     http::{Response, header},
 };
 
-const GAME: &[u8] = include_bytes!("../index.html");
+const GAME: &[u8] = include_bytes!(env!("ASTRA_GAME_HTML"));
 const HOME: &str = "astra://localhost/";
 // Wry maps our in-process protocol onto this origin on WebView2.
 const ORIGIN: &str = "https://astra.localhost/";

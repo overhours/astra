@@ -21,6 +21,7 @@ Click **Start Race** or hold **W** to launch. The goal is to travel as far as po
 | Accelerate | W or ↑ |
 | Brake | S or ↓ |
 | Steer | A and D or ← and → |
+| Handbrake in Drift Mode | Space |
 | Boost | Hold either Shift key |
 | Switch between chase, far chase and hood views | C |
 | Restart | R |
@@ -31,13 +32,15 @@ Click **Start Race** or hold **W** to launch. The goal is to travel as far as po
 
 ## Scoring
 
-Distance earns points. An ordinary overtake adds 100 points. To earn a near miss, pass with less than 1.12 m of clearance at 105 km/h or more, travelling over 21.6 km/h faster than the other vehicle. Each near miss earns 350 points times your current multiplier. Chain near misses within 4.5 seconds to reach up to 10×.
+In Endless Highway, each metre earns 0.74 points and an ordinary overtake adds 100 points. To earn a near miss, pass with less than 1.12 m of clearance at 105 km/h or more, travelling over 21.6 km/h faster than the other vehicle. Each near miss earns 350 points times your current multiplier.
 
-Nitro regenerates while you drive. Passes restore extra nitro, with a larger refill for near misses. A collision ends your run. Press **R** during the impact to start another run immediately.
+Chain near misses in Endless Highway or drift passes in Drift Mode to reach ×10. The bar under your multiplier shows how long you have left to extend the chain. You get 6 seconds on Easy, 4.5 on Normal and 3.2 on Hard. Pause to check your district, distance, points and coins.
+
+Nitro regenerates while you drive. Passes restore extra nitro, with a larger refill for near misses. If you hold **Shift** through an empty tank, boost resumes at 18%. Release and press **Shift** again to use a smaller charge. A collision ends your run. Press **R** during the impact to start another run immediately.
 
 ## Coins and upgrades
 
-Gold coins lie on the road in trails of five. Each coin is worth 1, or 2 if you collect it while drifting, and picking up a whole trail adds a bonus. Coins are banked the moment you touch them, so you keep them when you crash.
+Gold coins lie on the road in trails of five. Each coin is worth 1, or 2 if you collect it while drifting. Collect all five for a bonus of 2 coins on Easy, 3 on Normal or 5 on Hard. Coins are banked the moment you touch them, so you keep them when you crash.
 
 Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work in both modes; the garage's top speed and 0–100 time include them.
 
@@ -55,23 +58,27 @@ The source lives in `src/`. The car, traffic, skyline, road textures, and lighti
 
 During races, the renderer tests whole vehicles and individual scenery instances against the current camera view before uploading their transforms. It keeps a margin for shadows, reflections and animated foliage. Reusable geometry stays cached and nearby vehicles still run collision logic. The garage and results cameras can orbit freely. Performance mode reduces the skyline, shadow map size and post-processing cost. High and Ultra add live wet-road reflections. Try Blue hour with After rain to see the illuminated city on the asphalt without rain streaks.
 
-With Node.js 22 and npm installed, use the following commands in the project folder.
+Car panels keep their shared vertices. At impact the game sends the location, direction and force of the hit to the GPU. The body and shadow shaders use the same dents, and repeated scrapes deepen an existing dent. Restart clears the damage without rebuilding the meshes.
+
+With Node.js 22 and npm installed, use the following commands in the project folder. Packaging the desktop app also requires Windows, Rust and the Windows build tools.
 
 | Command | Purpose |
 | --- | --- |
 | `npm ci` | Install the locked dependencies for development |
-| `npm run build` | Generate the standalone `index.html` |
-| `node build.mjs <file>` | Build to another file, for example `.test/preview.html`, without touching `index.html` |
-| `npm run build:app` | Rebuild `index.html` and package it as the Windows desktop app `ASTRA.exe` |
+| `npm run build` | Generate the standalone game in `.test/preview.html` |
+| `node build.mjs <file>` | Write a standalone game to the specified path |
+| `npm run build:app` | Build a fresh preview and embed it in `releases/ASTRA-<version>-win64-<hash>.exe` alongside its SHA-256 checksum |
 | `npm test` | Run the simulation tests |
 | `npm run test:browser` | Build `.test/preview.html` and test it with installed Google Chrome through Playwright |
 | `node test/inspect.mjs play` | Capture the menu, race and nitro views |
+| `node test/studio.mjs` | Build a local render lab and capture a tour of the highway |
+| `node test/performance.mjs` | Use the latest render lab to time driving, the first collision and two retries, including GPU work |
 
-Browser tests save local screenshots under `.test/`. The scenery test loads an instrumented copy in memory to inspect distant sections of highway. The shipped game contains no test controls.
+The default builds leave the released `index.html` and `ASTRA.exe` in the project root untouched. Browser tests save local screenshots under `.test/`. The driving test loads an instrumented copy in memory to inspect distant sections of highway and verify damage and repair on all three cars. The shipped game contains no test controls.
 
 ## Website
 
-GitHub Pages serves `docs/` from main. The site uses relative paths so the project URL works under `/astra/`. Copy the released `index.html` to `docs/play/index.html` when updating the playable version. The Windows link follows the latest GitHub release.
+GitHub Pages serves `docs/` from main. The site uses relative paths so the project URL works under `/astra/`. After `npm run test:browser` passes, copy `.test/preview.html` to `docs/play/index.html` to update the playable version. The Windows link follows the latest GitHub release.
 
 The build-bay section on the homepage runs the game's own car builder. After changing the car code, run `npm run build:site` to refresh `docs/assembly.js`.
 

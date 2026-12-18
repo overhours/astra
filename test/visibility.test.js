@@ -2,8 +2,19 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
 import {visibility} from '../src/visibility.js'
-import {centerAt,gradeAt,travelPath} from '../src/route.js'
+import {centerAt,gradeAt,travelPath,seaLevelAt,roadSlopeAt} from '../src/route.js'
 import {Race} from '../src/race.js'
+
+test('waterfront foundations follow the water plane over hills and across laps',()=>{
+ for(const m of [0,750,2230,3780,6395,39218]){
+  travelPath(m)
+  for(let z=-410;z<72;z+=11){
+   const water=seaLevelAt(m)+roadSlopeAt(m)*z
+   const shore=seaLevelAt(m-z)+gradeAt(z)
+   assert.ok(Math.abs(water-shore)<1e-9)
+  }
+ }
+})
 
 test('forward streaming drops rear and side objects and preserves intersecting bounds',()=>{
  travelPath(0)

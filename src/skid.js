@@ -62,5 +62,7 @@ export function skidMarks(scene){
   pos.needsUpdate=true;g.setDrawRange(0,used)
   mat.uniforms.strength.value=.65-.37*wet;marks.visible=true
  }
- return {update,clear}
+ // All three vertices coincide until the first tyre contacts are written.
+ function prime(){marks.visible=true;g.setDrawRange(0,3)}
+ return {update,clear,prime}
 }

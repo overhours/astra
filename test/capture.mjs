@@ -66,7 +66,7 @@ window.prepareShot=([id,at,light,weather,count,view])=>{
 const code=read('src/game.js').replace(' climate.update(r.distance,clock',' window.shotCamera?.(); climate.update(r.distance,clock').replace('viewFilter.update(camera,!r.crashed','viewFilter.update(camera,false')+capture
 const built=await build({stdin:{contents:code,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
 mkdirSync('.test',{recursive:true})
-const html=read('index.html').replace(/<script>[^]*?<\/script>/,()=>'<script>'+built.outputFiles[0].text+'</script>')
+const html=read('src/page.html').replace('/*js*/',()=>built.outputFiles[0].text)
 writeFileSync('.test/film.html',html)
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 try{

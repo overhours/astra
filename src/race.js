@@ -1,5 +1,6 @@
 import {fleet} from './catalogue.js'
 export const LANE=3.84,MAX_SPEED=fleet[0].boostMax
+export const NITRO_RESTART=.18
 // Scale launch and grip relative to the Vesper R. Speed limits are absolute.
 const base=fleet[0]
 export function tuning(spec){
@@ -328,7 +329,7 @@ export class Race{
   this.comboLeft=Math.max(0,this.comboLeft-dt)
   if(!this.comboLeft)this.combo=0
   this.braking=(keys.brake||this.driftMode&&keys.handbrake)&&this.v>0
-  if(!keys.nitro||this.nitro>.18)this.nitroLock=false
+  if(!keys.nitro||this.nitro>=NITRO_RESTART)this.nitroLock=false
   this.boost=keys.nitro&&!keys.brake&&!(this.driftMode&&keys.handbrake)&&this.nitro>0&&!this.nitroLock
   if(this.boost){
    this.nitro=clamp(this.nitro-dt*.232/(this.car.spec.nitroCapacity??1))

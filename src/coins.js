@@ -67,13 +67,12 @@ export function coinField(scene){
  bend(halo,true);lights.flush()
  const spark=basic(0xffcd4c,{blending:T.AdditiveBlending,transparent:true,depthWrite:false})
  spark.color.multiplyScalar(3)
- const particles=pool(new T.OctahedronGeometry(.073),spark,128)
- const bursts=Array.from({length:8},()=>({start:-Infinity,x:0,z:0}))
+ const particles=pool(new T.OctahedronGeometry(.046),spark,128)
+ const bursts=Array(8).fill(null)
  let cursor=0,last=0
- return function update(items,time,quality,pickups=[]){
-  if(time<last||(!items.length&&!pickups.length)){
-   for(const b of bursts)b.start=-Infinity
-  }
+ return function update(items,race,quality,pickups=[],eye=6){
+  const time=race.elapsed
+  if(time<last||(!items.length&&!pickups.length))bursts.fill(null)
   last=time
   let count=0
   for(const {x,z} of items){
@@ -86,18 +85,22 @@ export function coinField(scene){
    coins.add(transform(x,y,z,scale,.81*Math.sin(phase*.74)))
    if(quality||z> -96)lights.add(transform(x,0,z,scale))
   }
-  for(const p of pickups){
-   const b=bursts[cursor++%bursts.length]
-   b.start=time;b.x=p.x;b.z=p.z
-  }
+  for(const p of pickups)bursts[cursor++%bursts.length]=p
   const n=quality?16:8
   for(const b of bursts){
-   const t=(time-b.start)/.44
-   if(t>=1)continue
+   if(!b)continue
+   const t=time-b.time
+   if(t>=.4)continue
+   // Fragments inherit part of the car's velocity, then fall behind as the
+   // slipstream slows them. Fade before they can cross the camera lens.
+   const travel=(1-Math.exp(-3*t))/3
+   const z=race.distance-b.at-b.speed*.7*travel
+   const fade=(1-t/.4)*Math.min(1,(eye-z-1.4)*.5)
+   if(fade<=0)continue
    for(let i=0;i<n;i++){
-    const a=2*pi*i/n,r=(1-(1-t)**3)*(1.31+.53*(i%3))
-    particles.add(transform(b.x+Math.cos(a)*r,1.28+Math.sin(a)*r+2*t-1.47*t*t,
-     b.z+2.6*t*Math.sin(i*3.7),(1-t)*2.3,a+8*t,1-t,1-t))
+    const a=i*2.4+b.at,v=6+i%5
+    particles.add(transform(b.x+Math.cos(a)*v*travel,.88+(3+.66*v*Math.sin(a))*t-4.9*t*t,
+     z+travel*3*Math.sin(3.7*i),fade*.63,a+13*t,fade,fade*1.6))
    }
   }
   coins.flush();lights.flush();particles.flush()

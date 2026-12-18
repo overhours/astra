@@ -50,6 +50,9 @@ fn icon(size: u32) -> IconImage {
 
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=desktop/build.rs");
+    println!("cargo:rerun-if-env-changed=ASTRA_GAME_HTML");
+    let game = env::var("ASTRA_GAME_HTML").unwrap_or_else(|_| "../index.html".into());
+    println!("cargo:rustc-env=ASTRA_GAME_HTML={game}");
     let path = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("astra.ico");
     let mut icons = IconDir::new(ResourceType::Icon);
     for size in [16, 20, 24, 32, 48, 64, 128, 256] {

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mix,clamp} from './geometry.js'
-import {travelPath,tunnelLight} from './route.js'
+import {travelPath,tunnelLight,roadSlopeAt} from './route.js'
 
 // Light values here are intentionally in linear working space after conversion.
 // The sun, sky, road, glazed buildings and sea share one set of parameters.
@@ -39,13 +39,13 @@ const param=n=>({value:n})
 export const env={
  sun:param(new T.Vector3()),solar:param(1),night:param(0),cloudMap:param(null),
  rain:param(0),wetness:param(0),tunnel:param(0),dayLight:param(1),timeOfDay:param(0),
- weatherTime:param(0),metres:param(0),heading:param(0)
+ weatherTime:param(0),metres:param(0),heading:param(0),seaSlope:param(0)
 }
 for(const key of skyKeys)env['sky_'+key]=param(new T.Color())
 export const sunlight=env.sun
 export const envSource=`
  uniform vec3 sun, sky_zenith, sky_sky, sky_horizon, sky_skyBase, sky_cloud, sky_shade, sky_glow, sky_mist;
- uniform float solar,night,rain,wetness,tunnel,dayLight,weatherTime,metres,heading;
+ uniform float solar,night,rain,wetness,tunnel,dayLight,weatherTime,metres,heading,seaSlope;
 `
 const overcast=[0x333753,0x676e8d,0xab9a9e,0xcaa18b,0xaea5ae,0x484861,0xf4b993,0xa68f9c]
 const stormNight=[0x080a19,0x161e40,0x383454,0x652f54,0x454c6a,0x181c33,0x7984c8,0x3c355e]
@@ -98,7 +98,8 @@ export function weather(scene){
   env.heading.value=rotation
   env.metres.value=meters%96000
   const x=m.sunX+(showcase?.181:.081-rotation)
-  sunlight.value.set(x,m.sunY-(showcase?0:gradeAhead(meters)),-1).normalize()
+  env.seaSlope.value=roadSlopeAt(meters)
+  sunlight.value.set(x,m.sunY-(showcase?0:clamp(env.seaSlope.value,-.04,.04)),-1).normalize()
   const keyX=m.sunX-.52-rotation
   key.position.set(keyX*42,Math.max(.272,m.sunY+.19)*43,-49)
   key.intensity=m.power*(1-r*.74)*(1-underground*.993)
@@ -116,7 +117,4 @@ export function weather(scene){
  }
  update(0,0)
  return {key,hemi,rim,update,shadows}
-}
-function gradeAhead(m){
- return clamp(4.7/141*Math.cos(m/141)+1.07/81*Math.cos(m/81),-.04,.04)
 }

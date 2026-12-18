@@ -73,7 +73,7 @@ export class Trails{
     this.earned+=amount
     this.collected++
     if(bonus)this.perfect++
-    this.pickups.push({x:coin.x,z:coin.z,amount,hits,bonus,drift:r.drifting})
+    this.pickups.push({x:coin.x,at:coin.at,time:r.elapsed,speed:r.v,amount,hits,bonus,drift:r.drifting})
    }else this.items[n++]=coin
   }
   this.items.length=n

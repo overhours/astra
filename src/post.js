@@ -222,8 +222,6 @@ const combine=`
    color+=vec3(1.,.494,.211)*beam*scatter*(.057+.082*smoothstep(4.,55.,z));
   }
   color+=length(drop)*mix(vec3(1.,1.,1.),vec3(.187,.252,.49),night);
-  // No painted speed lines on nitro: the radial blur above is what a camera would actually record.
-  color+=impact*vec3(.774,.071,.014)*rad;
   color*=1.-vignette*smoothstep(.04,.74,length(v-.5))*.377;
   color=grade(color);
   gl_FragColor=vec4(color,1.);
@@ -309,5 +307,12 @@ export function postprocess(renderer){
   }
   run(finish,null)
  }
- return {resize,draw,dimensions:()=>[main.width,main.height]}
+ // Queue the hidden driving and collision materials while the menu is up.
+ // Compiling against the canvas would produce a different colour-space variant.
+ function warm(scene,cam){
+  renderer.setRenderTarget(main)
+  renderer.compile(scene,cam)
+  renderer.setRenderTarget(null)
+ }
+ return {resize,draw,warm,dimensions:()=>[main.width,main.height]}
 }

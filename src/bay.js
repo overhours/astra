@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {canvasMap,paint,basic,mesh,box,pack,rod,polygon,batch,transform,pi,randomSeed,sheet} from './geometry.js'
-import {bend,coastline,gradeAt,onBridge} from './route.js'
+import {bend,coastline,gradeAt,onBridge,seaLevelAt} from './route.js'
 import {env,envSource} from './weather.js'
-import {skyCode} from './sky.js'
+import {skyCode,skyline,coastSource} from './sky.js'
 
 function sea(scene){
  const normal=canvasMap(256,256,(c,w,h)=>{
@@ -16,7 +16,7 @@ function sea(scene){
  normal.colorSpace=T.NoColorSpace
  const level={value:new T.Vector2(-8,0)}
  const water=new T.ShaderMaterial({
-  uniforms:{...env,waves:{value:normal},level},
+  uniforms:{...env,waves:{value:normal},level,coastTex:{value:skyline}},
   vertexShader:`
   varying vec3 p;
   uniform vec2 level;
@@ -24,7 +24,7 @@ function sea(scene){
    p=position;p.y=level.x+level.y*p.z;
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`,
-  fragmentShader:envSource+skyCode+`
+  fragmentShader:envSource+skyCode+coastSource+`
   uniform sampler2D waves;
   varying vec3 p;
   void main(){
@@ -33,15 +33,11 @@ function sea(scene){
    n+=.84*(texture2D(waves,at*vec2(.003125,.0125)-weatherTime*.011).rb-.5);
    n+=.51*(texture2D(waves,at*vec2(.00078125,.0015625)+weatherTime*.002).gb-.5);
    vec3 look=normalize(p-cameraPosition);
-   vec3 ref=reflect(look,normalize(vec3(n.x*.131,1.,n.y*.213)));
-   vec3 sky=skyColour(ref);
+   vec3 ref=reflect(look,normalize(vec3(n.x*.131,1.,n.y*.213-seaSlope)));
+   vec3 sky=horizon(ref,1.);
    float spec=pow(max(0.,dot(ref,sun)),589.);
    float rim=pow(1.-abs(look.y),4.);
    vec3 color=mix(vec3(.008,.162,.217)*dayLight,sky,.405*rim);
-   float height=texture2D(waves,vec2(atan(look.x,-look.z)*.194,0.)+n*.00042).x;
-   float build=1.-smoothstep(.009,height*.143+.025,ref.y);
-   color=mix(color,vec3(.019,.061,.112)*dayLight,build*.66);
-   color+=mix(vec3(.124,.45,1.),vec3(1.,.436,.117),height)*pow(abs(n.y),3.)*night*.8*build;
    color+=spec*sky_glow*solar*3.;
    float d=distance(cameraPosition,p);
    gl_FragColor=vec4(mix(color,sky_mist*(.89-.23*night),smoothstep(68.,535.,d)),1.);
@@ -51,7 +47,7 @@ function sea(scene){
  const ocean=mesh(scene,new T.PlaneGeometry(1280,1280).rotateX(-pi/2),water)
  ocean.frustumCulled=false;ocean.renderOrder=15
  return m=>{
-  level.value.set(-7.34-4.7*Math.sin(m/141)-1.07*Math.sin(m/81),4.7/141*Math.cos(m/141)+1.07/81*Math.cos(m/81))
+  level.value.set(seaLevelAt(m),env.seaSlope.value)
   return level.value
  }
 }

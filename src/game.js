@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {precipitation} from './precipitation.js'
+import {precipitation,surfaceWater} from './precipitation.js'
 import {skidMarks} from './skid.js'
 import {crashEffects} from './sparks.js'
 import {atmosphere} from './atmosphere.js'
@@ -11,7 +11,7 @@ import {pi,mix,clamp} from './geometry.js'
 import {visibility} from './visibility.js'
 import {district,districtIndex,districts,local,circuit} from './route.js'
 import {postprocess} from './post.js'
-import {Race,difficulties} from './race.js'
+import {Race,difficulties,NITRO_RESTART} from './race.js'
 import {createEconomy} from './economy.js'
 import {createShop} from './shop.js'
 import {Trails,trailBonus} from './trails.js'
@@ -177,6 +177,7 @@ function menuUI(){
  document.querySelector('footer').hidden=!home
  $('record').hidden=!home
  $('menu').hidden=!home
+ $('menu').inert=open
  $('pause').hidden=home||garage
  $('exitApp').hidden=!desktop||!home
  document.querySelector('nav').hidden=open||shopping||mode==='wreck'
@@ -199,13 +200,19 @@ function menuUI(){
  $('ok').innerHTML=pause?'Resume':over?'Race again <kbd>Enter</kbd>':'Done'
  $('toGarage').innerHTML='Garage <kbd>G</kbd>'
  $('quit').innerHTML=over?'Main menu <kbd>Esc</kbd>':'Main Menu'
+ if(pause){
+  $('pausePlace').textContent=district(race.distance).name
+  $('pauseDistance').textContent=(race.distance/1000).toFixed(2)+' km'
+  $('pauseScore').textContent=fmt(race.points)+' pts'
+  $('pauseCoins').textContent=trails.earned+(trails.earned===1?' coin':' coins')
+ }
  if(over){
   const r=race,points=r.points,fresh=best>oldBest
   $('banked').textContent='+'+trails.earned+' earned'
   $('bankTotal').textContent=wallet.balance.toLocaleString('en-US')+' total'
   countUp($('final'),points)
   // Show the base score and both types of bonus separately.
-  const dist=points-r.bonus,pass=100*(r.passes-r.near),near=r.bonus-pass
+  const dist=points-r.bonus,regular=r.passes-r.near,pass=100*regular,near=r.bonus-pass
   const rank=points>=15000?'S':points>=7000?'A':points>=3000?'B':points>=1000?'C':'D'
   $('rank').textContent=$('rank').dataset.rank=rank
   $('bestLabel').textContent=fresh?'New personal best':'Personal best'
@@ -214,10 +221,10 @@ function menuUI(){
   const ref=Math.max(points,oldBest,1)
   $('bestFill').parentNode.style.cssText='--fill:'+(points/ref*100).toFixed(1)+'%;--mark:'+(oldBest/ref*100).toFixed(1)+'%'
   $('bestMark').hidden=!oldBest
-  const labels=drift?['Drift distance','Drift passes','Tight passes']:['Distance','Overtakes','Near misses']
+  const labels=drift?['Drift distance','Drift passes','Tight passes']:['Distance','Regular passes','Near misses']
   labels.forEach((text,i)=>$('row'+i).textContent=text)
   $('length').textContent=drift?Math.floor(r.slideMetres)+' m':(r.finishDistance/1000).toFixed(2)+' km'
-  $('passed').textContent='×'+(drift?r.driftPasses:r.passes)
+  $('passed').textContent='×'+(drift?r.driftPasses:regular)
   $('miss').textContent='×'+r.near
   $('distPts').textContent=dist
   $('passPts').textContent=drift?r.bonus-r.precision:pass
@@ -271,6 +278,9 @@ function chooseLevel(id){
   'Pass close above 105 km/h to earn a near miss. Chain them within '+difficulties[id].combo+' seconds to multiply your bonus and refill nitro.'
  $('coinRules').textContent='Drive through gold coins to bank them instantly. Collect all five in a trail for +'+trailBonus[id]+' coins.'+(drift?' Drifting doubles each pickup.':'')+' Press U in the menu or garage to upgrade your car.'
  $('hud').classList.toggle('drift',drift)
+ $('trafficLevel').textContent={easy:'Light',normal:'Regular',hard:'Dense'}[id]+' traffic'
+ $('chainWindow').textContent=difficulties[id].combo+' s combo window'
+ $('trailReward').textContent='+'+trailBonus[id]+' coins per trail'
  save('difficulty',id)
  for(const b of $('difficulty').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.level===id))
  $('record').querySelector('small').textContent=name+' · '+difficulties[id].name+' · Best'
@@ -285,7 +295,7 @@ function home(){
  held.clear()
  mode='menu';dialog=''
  engine.stop()
- showCoins([],0,config.quality)
+ showCoins([],race,config.quality)
  fx.clear();marks.clear();player.repair()
  race.reset(level,drift)
  viewFilter.update(camera,false)
@@ -373,21 +383,30 @@ function driveUI(){
  hud.gear.textContent=race.v<.1?'N':race.gear
  $('km').textContent=Math.round(race.v*3.6).toString().padStart(3,'0')
  $('distance').textContent=(race.distance/1000).toFixed(2)+' KM'
- $('rev').style.strokeDashoffset=(1-race.rpm)*100
+ $('speed').style.setProperty('--rpm',race.rpm)
  $('rev').classList.toggle('redline',race.rpm>.89)
  $('hud').classList.toggle('boost',race.boost)
  hud.tank.style.transform='scaleX('+race.nitro+')'
- hud.amount.textContent=Math.round(race.nitro*100)+'%'
+ const charging=race.nitroLock&&!race.boost
+ if($('nitro').classList.contains('charging')!==charging){
+  $('nitro').classList.toggle('charging',charging)
+  $('nitro').querySelector('span').textContent=charging?'Boost at '+NITRO_RESTART*100+'%':'Nitro'
+ }
+ hud.amount.textContent=(charging?Math.floor:Math.round)(race.nitro*100)+'%'
  $('streak').hidden=!race.combo
- $('streak').dataset.combo='×'+race.combo
- hud.streak.style.transform='scaleX('+race.comboLeft/race.difficulty.combo+')'
+ if(race.combo){
+  $('streak').dataset.combo='×'+race.combo
+  $('chainTime').textContent=(Math.ceil(race.comboLeft*10)/10).toFixed(1)+' s'
+  hud.streak.style.transform='scaleX('+race.comboLeft/race.difficulty.combo+')'
+ }
  const meter=$('driftMeter')
  meter.hidden=!drift||mode!=='drive'||race.v<14
  if(!meter.hidden){
   const angle=Math.abs(race.slipAngle)
   meter.querySelector('b').textContent=Math.round(angle*180/pi)+'°'
-  meter.querySelector('span').textContent=race.drifting?'Drifting  ·  '+Math.floor(race.slideMetres)+' m':race.v<20?'Reach 72 km/h':'Steer to drift  ·  Space to slide harder'
-  meter.querySelector('i').style.transform='scaleX('+clamp(angle/.56)+')'
+  meter.classList.toggle('sliding',race.drifting)
+  meter.querySelector('span').textContent=race.drifting?'Drifted  ·  '+Math.floor(race.slideMetres)+' m':race.v<20?'Reach 72 km/h':'Steer + Space to slide'
+  meter.querySelector('i').style.transform='scaleX('+race.slipAngle/.64+')'
  }
  $('hint').hidden=keys.gas||race.boost||race.v>14||mode!=='drive'
 }
@@ -610,9 +629,9 @@ function positionView(dt){
   marks.update(r,player.car.rotation.y,env.wetness.value)
  }
  climate.update(r.distance,clock,config.light,config.weather)
- precip(race,config)
+ precip(race,config,false,player.car.rotation.y)
  viewFilter.update(camera,!r.crashed,r.distance)
- showCoins(r.crashed?[]:trails.items,r.elapsed,config.quality,r.crashed?[]:trails.pickups)
+ showCoins(r.crashed?[]:trails.items,r,config.quality,r.crashed?[]:trails.pickups,camera.position.z)
  trails.pickups.length=0
  // PlaneGeometry starts at the far end. Keep only rows ahead of the camera.
  surface.road.geometry.setDrawRange(0,r.crashed?Infinity:6*Math.ceil((590+viewFilter.back)/2))
@@ -781,7 +800,10 @@ function frame(now){
    replay($('runCoins'),'bump')
    if(mode==='drive')engine.event('coin',p.hits,p.bonus)
   }
-  if(race.elapsed-trails.lastHit>1.35&&!$('chain').hidden)$('chain').hidden=true
+  if(race.elapsed-trails.lastHit>1.35&&!$('chain').hidden){
+   $('chain').hidden=true
+   $('coinNotice').textContent=''
+  }
   if(!prevBoost&&race.boost)engine.event('boost')
   engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)
   driveUI()
@@ -823,10 +845,10 @@ function frame(now){
  if(race.driftMode&&!race.crashed&&step>0){
   marks.update(race,race.bodyYaw,env.wetness.value,race.drifting)
   if(race.drifting){
-   const spec=race.car.spec
+   const spec=race.car.spec,dry=1-surfaceWater(config.weather,race.distance)
    for(const side of [-1,1]){
     impactPoint.set(side*spec.track[1],.16,spec.rear)
-    fx.smoke(player.car.localToWorld(impactPoint),Math.abs(race.slipAngle)*3,step,true)
+    fx.smoke(player.car.localToWorld(impactPoint),Math.abs(race.slipAngle)*3,step*dry,true)
    }
   }
  }
@@ -836,7 +858,11 @@ function frame(now){
  const speed=config.blur?clamp((race.v-22)/80)**1.23:0
  post.draw(scene,camera,speed,boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur)
 }
-applyCar();buildGarage();bindKeys();resize();soundIcon();home();showcase()
+applyCar();buildGarage();bindKeys();resize();soundIcon();home()
+post.warm(scene,camera)
+fx.prime();marks.prime()
+showcase()
+fx.clear();marks.clear()
 const shop=createShop({wallet,onClose:exitShop,
  onPreview:id=>player.configure(id,builds[id]),
  onPurchase:id=>{
