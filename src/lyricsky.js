@@ -8,7 +8,7 @@ export const lyricFonts={
  script:['Script','700 {}px "Segoe Script", "Brush Script MT", cursive'],
  mono:['Mono','700 {}px Consolas, monospace']
 }
-export const lyricStyles={neon:'Neon',skywriting:'Skywriting',laser:'Laser'}
+export const lyricStyles={aurora:'Aurora',spotlight:'Spotlight',neon:'Neon',skywriting:'Skywriting',laser:'Laser'}
 
 // 3:1, so long lines break into two rows and stay narrow enough for the gap between towers.
 const W=1536,H=512
@@ -22,14 +22,18 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
 void main(){
  vec4 a=texture2D(map,vUv),b=texture2D(soft,vUv);
  // Each pixel's place in the line, so the sweep follows reading order across both rows.
- float p=progress*1.03,sung=1.-smoothstep(p-.012,p+.012,texture2D(order,vUv).r);
+ vec4 timing=texture2D(order,vUv);
+ float p=progress*1.03,sung=1.-smoothstep(p-.021,p+.021,timing.r);
+ float glint=(1.-smoothstep(.0,.065,abs(timing.r-p)))*smoothstep(.0,.05,p)*(1.-smoothstep(.94,1.,p));
+ float shade=texture2D(soft,vUv+vec2(0.,.018)).a;
+ float shadow=min(1.,shade*1.65);
  vec4 c;
  if(style<.5){
   // Premultiplied: the tube covers the sky like a real sign, the halo only adds light.
-  float on=mix(.32,1.,sung);
+  float on=mix(.54,1.,sung);
   // Lit glass burns almost white at the core; the colour lives in the tube edge and halo.
   vec3 tube=mix(color,vec3(1.),.5*sung*a.a*a.a)*1.2;
-  c=vec4((tube*a.a+color*b.a*.85)*on*opacity,a.a*on*.9*opacity);
+  c=vec4(((tube*a.a+color*b.a*.72)*on+glint*a.a*.85)*opacity,max(shadow*.6,a.a*.94)*opacity);
  }else if(style<1.5){
   // Smoke laid down as the words are sung, then torn up by the wind as it ages.
   float n=noise(vUv*vec2(70.,17.)+vec2(time*.06,time*.015))*.6+noise(vUv*vec2(190.,48.)-time*.04)*.4;
@@ -37,9 +41,26 @@ void main(){
   float alpha=clamp(body*(.55+.75*n)-spread*.45*(1.-n),0.,1.);
   float laid=max(sung,step(.999,progress));
   c=vec4(color*(.75+.35*n),alpha*laid*opacity);
+ }else if(style<2.5){
+  float on=mix(.44,1.,sung),scan=.82+.18*sin(vUv.y*520.+time*14.);
+  c=vec4(color*(a.a*1.6+b.a*.6)*on*scan*opacity,max(shadow*.52,a.a*on)*opacity);
+ }else if(style<3.5){
+  // Pearl finish with a travelling highlight and a cool reflected lower edge.
+  float wave=.5+.5*sin(6.28*(vUv.x*.95+vUv.y*.57)-time*1.17);
+  vec3 iridescent=mix(color,color.brg,.72*wave);
+  vec3 core=mix(iridescent,vec3(1.),.06+.58*smoothstep(.36,.75,vUv.y));
+  vec3 ink=mix(core*.49,core*1.48,sung)+glint*.93;
+  vec3 glow=iridescent*b.a*(.27+.42*sung+glint);
+  c=vec4((ink*a.a+glow)*opacity,max(a.a,shadow*.97)*opacity);
  }else{
-  float on=mix(.22,1.,sung),scan=.82+.18*sin(vUv.y*520.+time*14.);
-  c=vec4(color*(a.a*1.6+b.a*.6)*on*scan*opacity,a.a*on*.8*opacity);
+  // Hold one colour per word, including punctuation. Keep the rest
+  // legible in daylight and let the current word pick up the accent.
+  float litWord=smoothstep(timing.g-.013,timing.g+.008,progress)*
+               (1.-smoothstep(timing.b-.008,timing.b+.013,progress));
+  vec3 accent=mix(color,vec3(1.),.04);
+  vec3 ink=mix(vec3(.32,.33,.42),vec3(1.),sung);
+  ink=mix(ink,accent*1.55,litWord);
+  c=vec4((ink*a.a+accent*b.a*litWord*.63)*opacity,max(a.a,shadow*.9)*opacity);
  }
  gl_FragColor=c;
  // Depth-test as if 70 m away: signs, palms and cables still pass in front, the far skyline never covers a line.
@@ -98,11 +119,26 @@ export function lyricSky(scene){
    const grad=c.createLinearGradient(x,0,x+w,0)
    grad.addColorStop(0,'rgb('+Math.round(before/total*255)+',0,0)')
    grad.addColorStop(1,'rgb('+Math.round((before+row.length)/total*255)+',0,0)')
+   const start=before
    before+=row.length
    c.fillStyle=c.strokeStyle='#fff'
    // Same text, quarter size, stroked fat so every glowing pixel has a value.
    o.setTransform(.25,0,0,.25,0,0);o.font=c.font;o.textBaseline='middle';o.lineJoin='round'
    o.fillStyle=o.strokeStyle=grad;o.lineWidth=size*.4;o.strokeText(row,x,y);o.fillText(row,x,y);o.setTransform(1,0,0,1,0,0)
+   if(look.style==='spotlight'){
+    // Encode the word interval in G/B once per line. A fragment shader
+    // then tracks playback without redrawing or uploading text each frame.
+    let left=0
+    const tokens=[...row.matchAll(/\S+/gu)]
+    for(const [j,token] of tokens.entries()){
+     const index=token.index,end=tokens[j+1]?.index??row.length
+     const right=j===tokens.length-1?W:Math.round((x+c.measureText(row.slice(0,end)).width-size*.105)/4)*4
+     const t0=Math.round((start+index)/total*255),t1=Math.round((start+end)/total*255)
+     o.fillStyle='rgb('+Math.round((t0+t1)/2)+','+t0+','+t1+')'
+     o.fillRect(left/4,rows.length===1?0:i*H/8,(right-left)/4,H/(4*rows.length))
+     left=right
+    }
+   }
    if(look.style==='laser'){c.lineWidth=Math.max(4,size*.042);c.strokeText(row,x,y)}
    else if(look.style==='skywriting'){c.lineWidth=size*.12;c.strokeText(row,x,y);c.fillText(row,x,y)}
    else c.fillText(row,x,y)
@@ -114,7 +150,7 @@ export function lyricSky(scene){
  function setLook(next){
   const redraw=look.style!==next.style||look.font!==next.font
   look={...look,...next}
-  const style=['neon','skywriting','laser'].indexOf(look.style)
+  const style=['neon','skywriting','laser','aurora','spotlight'].indexOf(look.style)
   for(const s of slots){
    s.uniforms.style.value=Math.max(0,style)
    s.uniforms.color.value.setStyle(look.color)
@@ -151,7 +187,7 @@ export function lyricSky(scene){
   }
   // About 380 m out, at the chosen height above the horizon.
   const d=380,lift=(4+look.height*12)*Math.PI/180
-  let width=150*look.size
+  let width=Math.min(175,342*camera.aspect*Math.tan(camera.fov*Math.PI/360))*look.size
   if(preview){
    // Frame the actual material beside the controls, even when parked in a tunnel
    // or facing away from the road in the garage. Keep it out of the mirrors.
@@ -159,7 +195,7 @@ export function lyricSky(scene){
    const y=tall?.27+.10*look.height:.16+.20*look.height
    root.quaternion.copy(camera.quaternion)
    root.position.set(tall?0:-.20*h*aspect,y*h,-d).applyQuaternion(root.quaternion).add(camera.position)
-   width=h*look.size*(tall?Math.min(.34,aspect*.67):Math.min(.48,aspect*.38))
+   width=h*look.size*(tall?Math.min(.34,aspect*.67):Math.min(.61,aspect*.4))
   }else{
    root.position.set(camera.position.x*.5,camera.position.y+d*Math.tan(lift),camera.position.z-d)
    root.rotation.set(-.2+lift*.6,Math.sin(clock*.11)*.025,Math.sin(clock*.07)*.008)
@@ -170,7 +206,7 @@ export function lyricSky(scene){
    const u=s.uniforms
    u.time.value=clock;u.near.value=camera.near;u.far.value=camera.far
    if(s.leaving){
-    const k=Math.min(1,s.life/(sky?3.2:.45)),ease=k*k
+    const k=Math.min(1,s.life/(sky?1.85:.28)),ease=k*k
     s.mesh.position.set(sky?k*14:0,sky?k*4:ease*34,sky?0:-ease*60)
     u.opacity.value=(1-k)*(sky?1-k*.4:1-k)*fade
     u.spread.value=Math.min(1,.35+k)

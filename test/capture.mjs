@@ -12,6 +12,8 @@ const shots={
  channel:[2,670,'sunset','dry',150,'track'],
  highway:[0,288,'blue','wet',120,'drive'],
  drift:[0,0,'sunset','dry',126,'drift'],
+ pursuit:[0,0,'blue','wet',114,'pursuit'],
+ duel:[2,0,'sunset','dry',120,'duel'],
  vesper:[0,215,'blue','wet',1,'garage'],
  caldera:[1,215,'blue','wet',1,'garage'],
  zenith:[2,215,'blue','wet',1,'garage'],
@@ -23,11 +25,25 @@ const shots={
 const read=f=>readFileSync(f,'utf8')
 const capture=`
 window.prepareShot=([id,at,light,weather,count,view])=>{
- carId=id;applyCar();drift=view==='drift'
+ leaveVersus()
+ carId=id;applyCar();selectMode(view==='pursuit'||view==='drift'?view:'highway')
  Object.assign(config,{light,weather,quality:2,view:0,shake:false});resize()
  engine.enabled=false;begin();held.clear()
  race.distance=at;intro=drift?0:9
- if(!drift){
+ if(view==='duel'){
+  mode='menu';raceBot();versus.startAt=performance.now();versus.phase='racing'
+  intro=9;held.add('KeyW')
+ }else if(view==='pursuit'){
+  race.traffic.forEach(c=>c.active=false)
+  race.spawnAt=Infinity
+  for(const [lane,z] of [[-1,-12],[1,-43],[-2,-95]]){
+   const unit=race.addCar(lane,z,0)
+   chase.dispatch(unit)
+   unit.cooldown=6
+  }
+  race.addCar(2,-72,1)
+  race.v=47;held.add('KeyW')
+ }else if(!drift){
   race.traffic.forEach(c=>c.active=false)
   race.spawnAt=Infinity
   if(view==='drive'){
@@ -52,6 +68,7 @@ window.prepareShot=([id,at,light,weather,count,view])=>{
  }
  window.nextShot=i=>{
   window.f=i
+  if(view==='duel')versus.startAt=performance.now()-(i+1)*1000/30
   if(drift){
    if(i===74){held.add('Space');held.add('KeyD')}
    if(i===87){held.delete('KeyD');held.add('KeyA')}
@@ -83,7 +100,7 @@ try{
   const enc=frames>1?spawn('ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','-','-c:v','libx264','-vf','scale=1280:720:flags=lanczos','-preset','medium','-crf','23','-maxrate','6M','-bufsize','8M','-pix_fmt','yuv420p','-movflags','+faststart','-an',base+'.mp4'],{stdio:['pipe','ignore','inherit']}):null
   for(let i=0;i<frames;i++){
    const frame=Buffer.from(await page.evaluate(i=>nextShot(i),i),'base64')
-   if(i===(name==='drift'&&frames>1?86:0))execFileSync('ffmpeg',['-loglevel','error','-y','-i','-','-quality','94',base+'.webp'],{input:frame})
+   if(i===(frames>1?({drift:86,pursuit:9,duel:66}[name]??0):0))execFileSync('ffmpeg',['-loglevel','error','-y','-i','-','-quality','94',base+'.webp'],{input:frame})
    if(enc&&!enc.stdin.write(frame))await once(enc.stdin,'drain')
    if(errors.length)throw Error(errors.join(' ').slice(0,800))
   }

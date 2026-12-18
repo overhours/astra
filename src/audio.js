@@ -143,6 +143,15 @@ export class Engine{
   }else if(type==='bump'){
    const v=limit(b/24)
    p('metal',.72*v,vary(),a/4);p('snap',.46*v,.76*vary(),a/4,.057)
+  }else if(type==='escape'){
+   p('air',.22,1.14,0,0,1.36)
+   p('coin',.26,1.18,-.18,.08)
+   p('coin',.24,1.77,.18,.21)
+   p('coin',.2,2.36,0,.35)
+  }else if(type==='capture'){
+   p('thud',.69,.58)
+   p('latch',.41,.83,.1,.26)
+   p('latch',.22,1.18,-.1,.38)
   }else if(type==='finish'){
    // A low panel thump on the title, then the last little pieces settling.
    p('thud',.63,.48,0,.025)
@@ -194,9 +203,34 @@ export class Engine{
   this.mix('spray',rain*.047*(1-.91*tunnel),1,2100)
   this.mix('idle',.33*Math.exp(-time*2.9),.64+.65*slide,710)
  }
- update(active,state,gas,rain=0,tunnel=0){
+ // A filtered two-horn wail. Share the engine master so pause, volume
+ // changes and the global mute switch also apply to the siren.
+ patrolAudio(chase,elapsed){
+  if(!chase&&!this.siren)return
+  const ctx=this.ctx,t=ctx.currentTime
+  if(!this.siren){
+   const gain=ctx.createGain(),filter=ctx.createBiquadFilter()
+   gain.gain.value=0;filter.frequency.value=1850
+   filter.connect(gain);gain.connect(this.master)
+   const horns=[1,1.013].map(ratio=>{
+    const osc=ctx.createOscillator()
+    osc.type='triangle';osc.detune.value=Math.log2(ratio)*1200
+    osc.connect(filter);osc.start()
+    return osc
+   })
+   this.siren={gain,horns}
+  }
+  const {gain,horns}=this.siren
+  if(!chase){set(gain.gain,0,t,.025);return}
+  const proximity=1-limit(chase.gap/170)
+  const hz=855-301*Math.cos(elapsed*2.95)+26*Math.sin(elapsed*7)
+  for(const horn of horns)set(horn.frequency,hz,t,.035)
+  set(gain.gain,.009+.063*proximity**2,t,.11)
+ }
+ update(active,state,gas,rain=0,tunnel=0,chase=null){
   if(!this.ctx)return
   const t=this.ctx.currentTime
+  this.patrolAudio(active&&this.enabled?chase:null,state?.elapsed)
   if(!active){
    for(const l of Object.values(this.loops))set(l.gain.gain,0,t,.019)
    set(this.echo.gain,0,t,.017)

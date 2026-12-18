@@ -132,7 +132,9 @@ kbd{display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;padding:
 .lane>div{padding:28px 30px 32px}
 .lane h3{margin-bottom:14px}
 .lane:first-child{border-top:3px solid var(--red)}
-.lane:last-child{border-top:3px solid var(--cyan)}
+.lane:nth-child(2){border-top:3px solid var(--cyan)}
+.lane:nth-child(3){border-top:3px solid #6fa8ff}
+.lane:last-child{border-top:3px solid #ffb347}
 .lane p{color:#d6d6d6}
 .lane p b{font-style:italic}
 

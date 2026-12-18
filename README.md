@@ -1,12 +1,14 @@
 # ASTRA
 
-[Official site](https://overhours.github.io/astra/) · [Play in a desktop browser](https://overhours.github.io/astra/play/) · [Download for Windows](https://github.com/overhours/astra/releases/latest/download/ASTRA.exe)
+[Official site](https://overhours.github.io/astra/) · [Play in a desktop browser](https://overhours.github.io/astra/play/) · [Download for Windows](https://github.com/overhours/astra/releases/latest/download/ASTRA.exe) · [Download HTML](https://github.com/overhours/astra/releases/latest/download/index.html)
 
 On Windows, open **ASTRA.exe** to play in the Rust desktop app with WebView2. Press F11 or Alt+Enter to toggle fullscreen.
 
-Open **index.html** in a desktop browser with WebGL 2 and hardware acceleration. The single file includes the game, Three.js, the Barlow fonts and third-party notices. You can copy it to another computer and play offline without installing anything.
+Open the [latest HTML download](https://github.com/overhours/astra/releases/latest/download/index.html) or **docs/play/index.html** in a desktop browser with WebGL 2 and hardware acceleration. The single file includes the game, Three.js, the Barlow fonts and third-party notices. You can copy it to another computer and play offline without installing anything.
 
-Choose **Endless Highway** or **Drift Mode** on the main menu. Press **M** to switch modes. Each mode and difficulty combination keeps its own best score.
+Choose **Endless Highway**, **Drift Mode** or **Police Pursuit** on the main menu. Press **M** to switch modes. Each mode and difficulty combination keeps its own best score.
+
+In Police Pursuit, cover 3 km and build an 80 m lead. Near misses slow the pursuing unit. If it stays within 7 m for three seconds, you’re busted. Police only appear in this mode.
 
 In Drift Mode, accelerate past 72 km/h and steer with **A/D** or the arrows. Tap **Space** while turning to kick the rear out, release it and countersteer to recover. The angle meter turns your slides into points based on distance and angle. Drift within 2.4 m of moving traffic and clear the bumper for 300 points times your multiplier. Passing within 0.85 m adds another 250 times the multiplier. Chain passes up to ×10. Straight passes score nothing.
 
@@ -40,15 +42,15 @@ Nitro regenerates while you drive. Passes restore extra nitro, with a larger ref
 
 ## Coins and upgrades
 
-You earn one coin for every 100 m you drive, in either mode. Coins are banked as you go, so you keep them when you crash. A 3 km run pays about 30 coins, enough for a first-level part.
+You earn one coin for every 100 m you drive. Coins are banked as you go, so you keep them when you crash. A 3 km run pays about 30 coins, enough for a first-level part.
 
-Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work in both modes.
+Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work across modes.
 
 Use **← / →** to preview a car and **↑ / ↓** to compare parts. Gold prices are within your budget. The figures below the parts show what changes with the next level. Sprint times, stopping distances and full-tank boost times use the same driving simulation as the race, on an empty road.
 
-## Race a friend
+## 1v1 Race
 
-Choose **Race a friend** on the main menu. One player picks 3, 5 or 10 km and creates a race code; the other types that code and joins. After a 3-second countdown you race side by side in real time: you see each other's cars and can bump each other. Traffic is lighter than in Endless Highway, and both players get exactly the same traffic. Crashing costs you time: the car is back on the road after about two seconds and passes through traffic briefly. The first to cross the finish line wins, and either player can ask for a rematch.
+Choose **1v1 Race** on the main menu to race a bot or a friend online. For a friend race, share a code. One player picks 3, 5 or 10 km and creates a race code; the other types that code and joins. After a 3-second countdown you race side by side in real time: you see each other's cars and can bump each other. Traffic is lighter than in Endless Highway, and both players get exactly the same traffic. Crashing costs you time: the car is back on the road after about two seconds and passes through traffic briefly. The first to cross the finish line wins, and either player can ask for a rematch.
 
 Online races need the small relay in `server/`. See [server/README.md](server/README.md) to put it on Cloudflare's free plan.
 
@@ -60,7 +62,7 @@ The gear icon opens the settings: graphics quality, time of day (golden hour, hi
 
 Open **Settings → Spotify lyrics → Customise** to preview the lettering in the sky. You can try the styles in a browser or while a race is paused. A sample line appears when there’s no synced line to show.
 
-In **ASTRA.exe**, open Settings, then **Spotify lyrics → Customise**, and switch on **Show lyrics in the sky**. Play a song in Spotify. ASTRA reads the playing song from Windows, with no Spotify login, and looks up timed lyrics on [lrclib.net](https://lrclib.net). Only the artist, title and length are sent. Each line hangs in the sky ahead and lights up as it is sung. Choose **Neon**, **Skywriting** or **Laser**, plus the font, colour, size and height. If the words run early or late, move **Sync**. If Spotify is closed, ASTRA uses whichever player Windows lists as playing. The browser version of `index.html` cannot read the playing song.
+In **ASTRA.exe**, open Settings, then **Spotify lyrics → Customise**, and switch on **Show lyrics in the sky**. Play a song in Spotify. ASTRA reads the playing song from Windows, with no Spotify login, and looks up timed lyrics on [lrclib.net](https://lrclib.net). Only the artist, title and length are sent. Each line hangs in the sky ahead and lights up as it is sung. Choose **Aurora**, **Spotlight**, **Neon**, **Skywriting** or **Laser**, plus the font, colour, size and height. If the words run early or late, move **Sync**. If Spotify is closed, ASTRA uses whichever player Windows lists as playing. The browser version of `index.html` cannot read the playing song.
 
 ## Development
 

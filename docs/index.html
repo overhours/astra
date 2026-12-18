@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ASTRA — Endless Highway Racing</title>
-<meta name="description" content="Race the Bayfront Expressway from Sunset Bay to Grand Marina. Weave through traffic or chain drifts in three customisable cars. Play free in your desktop browser or download for Windows.">
+<meta name="description" content="Dodge traffic, chain drifts, escape a police pursuit or race a friend on the Bayfront Expressway. Play free in your desktop browser or download for Windows.">
 <meta name="theme-color" content="#0d0d0e">
 <meta property="og:title" content="ASTRA — Endless Highway Racing">
 <meta property="og:image" content="https://overhours.github.io/astra/assets/sunset.webp">
-<meta property="og:description" content="Two modes, three cars, one road that never ends. Play free on desktop.">
+<meta property="og:description" content="Four ways to race the Bayfront Expressway, including Police Pursuit and online 1v1. Play free on desktop.">
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/sunset.webp" as="image">
 <link rel="stylesheet" href="site.css">
@@ -88,7 +88,7 @@
 
 <section class="stop modes" id="modes" data-at="1090" data-place="Meridian" data-road="Financial District" aria-labelledby="modesTitle">
  <div class="marker"><b>1.09</b> km</div>
- <h2 id="modesTitle">Two ways to drive it</h2>
+ <h2 id="modesTitle">Four ways to race</h2>
  <div class="lanes">
   <article class="lane">
    <video data-src="assets/highway.mp4" muted playsinline loop preload="none" poster="assets/highway.webp" aria-hidden="true"></video>
@@ -104,8 +104,22 @@
     <p>Tap <kbd>Space</kbd> in a turn to kick the rear out, then countersteer. Slide within <b>2.4 m</b> of moving traffic for 300 points. Passing within <b>85 cm</b> adds 250 more. Straight passes score nothing.</p>
    </div>
   </article>
+  <article class="lane">
+   <video data-src="assets/pursuit.mp4" muted playsinline loop preload="none" poster="assets/pursuit.webp" aria-hidden="true"></video>
+   <div>
+    <h3>Police Pursuit</h3>
+    <p>Drive <b>3 km</b> and open an <b>80 m</b> lead to escape. Near misses slow the patrol. If it stays within 7 m for three seconds, you’re busted.</p>
+   </div>
+  </article>
+  <article class="lane">
+   <video data-src="assets/duel.mp4" muted playsinline loop preload="none" poster="assets/duel.webp" aria-hidden="true"></video>
+   <div>
+    <h3>1v1 Race</h3>
+    <p>Race a bot or share a code with a friend online. Pick <b>3, 5 or 10 km</b>. You both face the same traffic, and a crash costs you precious seconds.</p>
+   </div>
+  </article>
  </div>
- <p class="levels">Both come in Easy, Normal and Hard, each with its own best score.</p>
+ <p class="levels">Each solo mode keeps separate records for Easy, Normal and Hard. Earn a coin every 100 m and press <kbd>U</kbd> in the menu to upgrade your car.</p>
 </section>
 
 <section class="stop tunnel" id="tunnel" data-at="1580" data-place="Harbour Tunnel" data-road="South Bore" aria-labelledby="keysTitle">
@@ -160,9 +174,10 @@
  <div class="actions">
   <a class="cta primary" href="play/index.html"><span>Race for real</span><svg><use href="#go"/></svg></a>
   <a class="cta" href="https://github.com/overhours/astra/releases/latest/download/ASTRA.exe"><svg><use href="#win"/></svg><span>Download ASTRA.exe</span></a>
+  <a class="cta" href="https://github.com/overhours/astra/releases/latest/download/index.html"><span>Download HTML</span></a>
   <a class="cta ghost" href="#start">Back to Sunset Bay</a>
  </div>
- <p class="fine">Browser play requires WebGL 2 and a keyboard. The Windows app supports Spotify lyrics and requires Windows 10 or 11 with WebView2. The app is unsigned, so Windows may show a security warning.</p>
+ <p class="fine">Open the HTML file in a desktop browser with WebGL 2 and a keyboard. The Windows app adds synced Spotify lyrics with five styles, including Aurora and Spotlight. It requires Windows 10 or 11 with WebView2. The app is unsigned, so Windows may show a security warning.</p>
  <footer><span>By <a href="https://github.com/overhours">overhours</a></span><a href="https://github.com/overhours/astra/releases/latest">All releases</a><a href="https://github.com/overhours/astra">Source on GitHub</a></footer>
 </section>
 </main>

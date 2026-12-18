@@ -454,3 +454,26 @@ main:has(#overlay:not([hidden])) #hud #points{animation-play-state:paused}
 #raceTimes li{display:flex;justify-content:space-between;padding:.55em .5em;border-bottom:1px solid #fff2;letter-spacing:.05em;font-variant-numeric:tabular-nums}
 #raceTimes li.me{color:#fff;font-weight:700}
 #raceTimes li:last-child{border:0}
+
+#menu .actions button{font-size:1.05vw;gap:.44em;white-space:nowrap}
+#menu .actions #start{font-size:1.18vw}
+@media(max-aspect-ratio:4/3){#menu .actions button,#menu .actions #start{font-size:1.56vw}}
+@media(max-aspect-ratio:4/5){#menu .actions button,#menu .actions #start{font-size:2.08vw;gap:.3em}}
+
+#modes [data-mode=pursuit]{--accent:#6fa8ff;--wash:#193b91ed}
+#modes button{font-size:.93vw;gap:.61em;padding-left:.94em;height:5.15em;letter-spacing:.03em}
+#modes button:first-child{flex:1.15}
+#modes button svg{width:1.77em;height:1.77em}
+#modes button small{font-size:.83em;letter-spacing:.03em}
+@media(max-aspect-ratio:4/3){#modes button{font-size:1.35vw}}
+@media(max-aspect-ratio:4/5){#modes button{font-size:1.89vw}}
+#pursuitHud{position:absolute;bottom:4%;left:50%;transform:translateX(-50%) skew(-10deg);padding:.67em 1.15em;width:21em;font:800 italic min(1vw,1.9vh) Barlow;letter-spacing:.075em;text-transform:uppercase;text-align:center;background:linear-gradient(110deg,#100f22ed,#091932d9);border-inline:3px solid #ff304b;border-right-color:#529dff;font-variant-numeric:tabular-nums}
+#pursuitHud div{display:flex;justify-content:space-between;font-size:1.25em}
+#heat{color:#ff6474}
+#pursuitHud i{display:block;background:#ffffff26;height:.32em;margin:.45em 0}
+#leadBar{display:block;height:100%;background:#69caff;box-shadow:0 0 .7em #2971ff;transform-origin:left}
+#pursuitHud.danger{background:#580a21e0}
+.danger #leadBar{background:#ff4658;box-shadow:0 0 .7em red}
+.pursuing #points{bottom:16%}
+@media(max-aspect-ratio:4/3){#pursuitHud{font-size:1.48vw}}
+@media(max-aspect-ratio:4/5){#pursuitHud{font-size:2.1vw;bottom:1.6%}.pursuing #points{bottom:24vh}}

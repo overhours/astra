@@ -21,6 +21,7 @@ import {Bot,botLevels} from './bot.js'
 import {connect,makeCode,cleanCode,readHello,readState,configured,LENGTHS} from './versus.js'
 import {traffic} from './traffic.js'
 import {env} from './weather.js'
+import {Pursuit,escapeAt,requiredLead} from './pursuit.js'
 import {lineAt,nowPlaying} from './lyrics.js'
 import {lyricSky,lyricFonts,lyricStyles} from './lyricsky.js'
 import {fleet,swatches,alloys,calipers,finishes,rims,roofs,spoilers,restoreBuilds,plateText} from './catalogue.js'
@@ -63,22 +64,32 @@ if(!['sunset','blue','night','day'].includes(config.light))config.light='sunset'
 if(!['dry','wet','rain'].includes(config.weather))config.weather='dry'
 config.reflections=config.quality
 const lyricColors=['#87f5ff','#ff2f6d','#ff253f','#ffb347','#b26bff','#ffffff']
-const lyric={on:false,style:'neon',font:'barlow',color:lyricColors[0],size:1,height:.7,offset:0,...read('lyrics',{})}
+const lyric={on:false,style:'aurora',font:'barlow',color:lyricColors[0],size:1,height:.7,offset:0,...read('lyrics',{})}
 if(typeof lyric.on!=='boolean')lyric.on=false
 if(!lyricStyles[lyric.style])lyric.style='neon'
 if(!lyricFonts[lyric.font])lyric.font='barlow'
 if(!/^#[0-9a-f]{6}$/i.test(lyric.color))lyric.color=lyricColors[0]
 lyric.size=clamp(+lyric.size||1,.6,1.4);lyric.height=clamp(+lyric.height||0);lyric.offset=clamp(+lyric.offset||0,-3,3)
 let carId=read('car',0)
-if(!Number.isInteger(carId)||!fleet[carId])carId=0
+if(!Number.isInteger(carId)||!fleet[carId]){
+ carId=0
+ save('car',carId)
+}
 const builds=restoreBuilds(read('builds',[]))
 const engine=new Engine(read('sound',true),clamp(+read('volume',.8)||0))
 const levels=Object.keys(difficulties)
 let level=read('difficulty','normal')
 if(!levels.includes(level))level='normal'
 // The original record belongs to Normal.
-let drift=read('mode','highway')==='drift'
-const scoreKey=id=>drift?'best.drift.'+id:id==='normal'?'best':'best.'+id
+const modes=['highway','drift','pursuit']
+let selectedMode=read('mode','highway')
+if(!modes.includes(selectedMode))selectedMode='highway'
+let drift=selectedMode==='drift',chase=null
+function selectMode(id){
+ selectedMode=id;drift=id==='drift'
+ chooseLevel(level)
+}
+const scoreKey=id=>selectedMode==='pursuit'?'best.pursuit.'+id:drift?'best.drift.'+id:id==='normal'?'best':'best.'+id
 const records={}
 let best=0,oldBest=0
 const fmt=n=>Math.floor(n).toString().padStart(6,'0')
@@ -94,7 +105,7 @@ const sky=lyricSky(scene),song=nowPlaying(lyricUI)
 // The desktop app pushes the song Windows reports as playing (Spotify first).
 // A Windows poll can still be in flight when lyrics are switched off.
 window.astraNowPlaying=data=>{if(lyric.on)song.feed(data)}
-let frameDt=0,lastPauseDraw=0
+let frameDt=0,lastPauseDraw=0,previewTime=0
 function lyricsFrame(){
  const preview=dialog==='lyrics'
  let line=null
@@ -102,7 +113,12 @@ function lyricsFrame(){
   const l=lineAt(song.lines,song.time()+lyric.offset)
   if(l)line={key:song.song.key+'#'+l.index,text:l.text,progress:l.progress}
  }
- if(preview&&!line)line={key:'preview',text:'Last light on Horizon Bridge',progress:1}
+ if(preview&&!line){
+  previewTime+=frameDt
+  const samples=['Last light on Horizon Bridge','Chasing the skyline','City lights in the rain']
+  const index=Math.floor(previewTime/4)%samples.length
+  line={key:'preview'+index,text:samples[index],progress:clamp((previewTime%4-.25)/3.15)}
+ }else previewTime=0
  const show=lyric.on&&mode!=='garage'&&mode!=='shop'?1:0
  sky.update(frameDt,line,preview?1:show*(1-env.tunnel.value)*(1-.45*env.rain.value),camera,preview)
 }
@@ -189,6 +205,8 @@ function menuUI(){
  $('pause').hidden=home||garage
  $('exitApp').hidden=!desktop||!home
  document.querySelector('nav').hidden=open||shopping||mode==='wreck'
+ $('pursuitHud').hidden=!chase||mode!=='drive'
+ $('hud').classList.toggle('pursuing',!!chase)
  $('hud').hidden=shopping||home||garage||mode==='over'||mode==='wreck'
  $('overlay').hidden=!open
  $('overlay').classList.toggle('finish',dialog==='over')
@@ -197,8 +215,9 @@ function menuUI(){
  if(!open)return
  const pause=dialog==='pause',over=dialog==='over'
  $('kicker').textContent=over?district(race.finishDistance).name+'  ·  '+fleet[carId].name+'  ·  '+difficulties[level].name:'ASTRA  ·  '+difficulties[level].name
+ if(chase)$('kicker').textContent='Police Pursuit  ·  Heat '+chase.heat+'  ·  '+difficulties[level].name
  if(drift)$('kicker').textContent='Drift Mode  ·  '+difficulties[level].name+(over?'  ·  '+district(race.finishDistance).name:'')
- $('title').textContent=$('title').dataset.text={pause:'Paused',controls:'Controls',settings:'Settings',lyrics:'Lyrics',over:'Wrecked',versus:'1v1 Race',result:'Finish'}[dialog]
+ $('title').textContent=$('title').dataset.text={pause:'Paused',controls:'Controls',settings:'Settings',lyrics:'Lyrics',over:chase?.result||'Wrecked',versus:'1v1 Race',result:'Finish'}[dialog]
  if(dialog==='versus')$('kicker').textContent='Bot or friend'
  if(dialog==='result')$('kicker').textContent='Race  ·  '+versus.length/1000+' km'
  if(dialog==='lyrics')$('kicker').textContent='Sky preview'
@@ -293,21 +312,23 @@ function chooseLevel(id){
  level=id
  const key=scoreKey(id)
  best=records[key]??=read(key,0)
- const name=drift?'Drift':'Highway'
- save('mode',drift?'drift':'highway')
- for(const b of $('modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String((b.dataset.mode==='drift')===drift))
+ const pursuit=selectedMode==='pursuit'
+ const name=pursuit?'Pursuit':drift?'Drift':'Highway'
+ save('mode',selectedMode)
+ for(const b of $('modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===selectedMode))
  $('handbrake').hidden=!drift
- $('rules').textContent=drift?
+ $('rules').textContent=pursuit?
+  'Drive 3 km and build an 80 m lead to escape. Near misses slow the pursuing unit. If it stays within 7 m for 3 seconds, you’re busted. Watch for marked patrols ahead.':drift?
   'Steer above 72 km/h to slide. Tap Space for more angle and countersteer to recover. Drift within 2.4 m of traffic to chain passes within '+difficulties[id].combo+' s.':
   'Pass close above 105 km/h to earn a near miss. Chain them within '+difficulties[id].combo+' seconds to multiply your bonus and refill nitro.'
  $('coinRules').textContent='You earn a coin every '+METERS_PER_COIN+' m you drive, banked as you go. Press U in the menu or garage to upgrade your car.'
  $('hud').classList.toggle('drift',drift)
  $('trafficLevel').textContent={easy:'Light',normal:'Regular',hard:'Dense'}[id]+' traffic'
- $('chainWindow').textContent=difficulties[id].combo+' s combo window'
+ $('chainWindow').textContent=pursuit?'3 km · Escape with an 80 m lead':difficulties[id].combo+' s combo window'
  save('difficulty',id)
  for(const b of $('difficulty').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.level===id))
  $('record').querySelector('small').textContent=name+' · '+difficulties[id].name+' · Best'
- $('scoreMode').textContent=(drift?'Drift · ':'Score · ')+difficulties[id].name
+ $('scoreMode').textContent=(pursuit?'Pursuit · ':drift?'Drift · ':'Score · ')+difficulties[id].name
  hud.record.textContent=fmt(best)
 }
 function record(){
@@ -316,6 +337,7 @@ function record(){
 }
 function home(){
  record()
+ chase=null
  leaveVersus()
  hud.best.previousSibling.nodeValue='Best '
  chooseLevel(level)
@@ -347,13 +369,14 @@ function begin(){
  oldBest=best
  mode='drive';dialog=''
  race.reset(level,drift)
+ chase=selectedMode==='pursuit'?new Pursuit(race,level):null
  followX=0;boostLevel=0;shake=0;wreckTime=0;lastNotice=-1;accumulator=0
  fx.clear();marks.clear();player.repair()
  $('driftMeter').hidden=true
  $('points').hidden=true
  $('hint').hidden=false
  if(fresh){
-  award('GO')
+  award(chase?'Lose the patrol':'GO')
   shake=.09
  }
  menuUI()
@@ -499,6 +522,7 @@ function onNet(m){
  }
 }
 function countdown(ms){
+ chase=null
  const v=versus
  Object.assign(v,{phase:'countdown',startAt:performance.now()+Math.max(0,ms),mine:0,theirs:0,again:false,theyAgain:false,shown:4,resultAt:0,o:null})
  engine.init();engine.event('start',race.car.spec.cylinders)
@@ -602,6 +626,15 @@ function hudText(el,value){
  if(el.textContent!==value)el.textContent=value
 }
 function driveUI(){
+ if(chase){
+  const alert=chase.capture>0
+  hudText($('heat'),'Heat '+chase.heat+' / 5')
+  hudText($('lead'),alert?'Busted in '+Math.max(0,3-chase.capture).toFixed(1)+' s':Math.floor(chase.gap)+' m lead')
+  $('pursuitHud').classList.toggle('danger',alert)
+  $('leadBar').style.transform='scaleX('+clamp(alert?1-chase.capture/3:chase.gap/requiredLead)+')'
+  const left=Math.ceil(escapeAt-race.distance)
+  hudText($('escapeGoal'),alert?'Boost to break contact':left>0?left+' m left  /  Need '+requiredLead+' m lead':'Build an '+requiredLead+' m lead')
+ }
  if(!$('points').hidden&&clock-lastNotice>=1.2)$('points').hidden=true
  const sector=districtIndex(race.distance),start=districts[sector]
  if(sector!==currentSector){
@@ -652,7 +685,7 @@ function driveUI(){
   hudText(meter.querySelector('span'),race.drifting?'Drifted  ·  '+Math.floor(race.slideMetres)+' m':race.v<20?'Reach 72 km/h':'Steer + Space to slide')
   meter.querySelector('i').style.transform='scaleX('+race.slipAngle/.64+')'
  }
- $('hint').toggleAttribute('hidden',keys.gas||race.boost||race.v>14||mode!=='drive')
+ $('hint').toggleAttribute('hidden',!!chase||keys.gas||race.boost||race.v>14||mode!=='drive')
 }
 const parts=[['finish','Finish',finishes],['wheels','Rims',rims],['alloy','Rim colour',alloys.map(a=>a[0])],
  ['brake','Calipers',calipers.map(a=>a[0])],['roof','Roof',roofs],['wing','Spoiler',spoilers]]
@@ -830,9 +863,20 @@ function positionView(dt){
  // Low speeds get a calmer swing so parking-pace steering doesn't pivot like a tank.
  const travel=Math.atan2(r.vx,Math.max(r.v,1))
  const yaw=r.driftMode?(r.crashed?0:r.bodyYaw):-(r.heading*.85+(r.heading-travel)*1.1)*(r.v+2)/(r.v+10)
- for(const l of lampLights){
-  l.position.z=(r.distance+3)%32-16
-  l.intensity=47*(1-(l.position.z/16)**4)
+ // Reuse the nearest pair of lights for the approaching patrol. This
+ // keeps the shader's point-light count constant across all modes.
+ for(let i=0;i<lampLights.length;i++){
+  const l=lampLights[i],side=i?1:-1
+  const proximity=chase?clamp(1-chase.gap/95):0
+  if(proximity>0){
+   l.position.set(r.x+side*2.4,1.74,5.3)
+   l.color.set(i?0x1962ff:0xff1232)
+   l.intensity=proximity**2*(33+31*side*Math.sin((r.elapsed+wreckTime)*12.57))
+  }else{
+   l.position.set(8.88*side,8.39,(r.distance+3)%32-16)
+   l.color.set(0xffcc99)
+   l.intensity=47*(1-(l.position.z/16)**4)
+  }
  }
  player.car.position.x=r.x
  player.car.rotation.y=yaw+r.spin
@@ -873,6 +917,16 @@ function positionView(dt){
   camera.position.lerp(introAt,e*e)
   fov(mix(36,camera.fov,e))
  }
+ if(chase?.result){
+  // Frame the arrest from the front and the escape from behind.
+  const caught=chase.result==='Busted',side=r.x>0?-1:1
+  const swing=1-Math.exp(-wreckTime*.65)
+  camera.position.set(r.x+side*(5.7+swing),2.15+swing*.62,caught?-4.9:5.6)
+  camera.lookAt(r.x,.69,caught?1.15:0)
+  const width=caught?1.7:1.34
+  fov(Math.max(39,360/pi*Math.atan(width/(2*camera.aspect))))
+  if(camera.aspect>1)shiftLens(.46,0)
+ }
  if(r.crashed){
   // Cut out of the hood on contact. Blend the chase view to a bounded inboard dolly.
   const smooth=u=>u*u*(3-2*u)
@@ -894,12 +948,16 @@ function positionView(dt){
  }
  climate.update(r.distance,clock,config.light,config.weather)
  precip(race,config,false,player.car.rotation.y)
- viewFilter.update(camera,!r.crashed,r.distance)
+ viewFilter.update(camera,!r.crashed&&!chase?.result,r.distance)
  // PlaneGeometry starts at the far end. Keep only rows ahead of the camera.
- surface.road.geometry.setDrawRange(0,r.crashed?Infinity:6*Math.ceil((590+viewFilter.back)/2))
+ surface.road.geometry.setDrawRange(0,r.crashed||chase?.result?Infinity:6*Math.ceil((590+viewFilter.back)/2))
  cityStep(r.distance)
  surface.update(r.distance,r,lamps())
- if(!r.crashed)showTraffic(r.traffic,r.elapsed)
+ if(chase?.result){
+  const visible=r.traffic.filter(c=>c.z< -9)
+  if(chase.tail)visible.push(chase.tail)
+  showTraffic(visible,r.elapsed+wreckTime)
+ }else if(!r.crashed)showTraffic(r.traffic,r.elapsed)
 }
 function bindKeys(){
  if(desktop){
@@ -909,7 +967,7 @@ function bindKeys(){
   $('exitApp').onclick=()=>window.ipc.postMessage('quit')
  }
  chooseLevel(level)
- for(const b of $('modes').querySelectorAll('button'))b.onclick=()=>{drift=b.dataset.mode==='drift';chooseLevel(level)}
+ for(const b of $('modes').querySelectorAll('button'))b.onclick=()=>selectMode(b.dataset.mode)
  for(const b of $('difficulty').querySelectorAll('button'))b.onclick=()=>chooseLevel(b.dataset.level)
  $('shopOpen').onclick=enterShop
  $('payout').onclick=enterShop
@@ -993,7 +1051,7 @@ function bindKeys(){
   }
   if(k==='KeyU'&&!e.repeat&&(!dialog||mode==='over')){enterShop();return}
   if(mode==='menu'&&!dialog&&k==='KeyM'){
-   if(!e.repeat){drift=!drift;chooseLevel(level)}
+   if(!e.repeat)selectMode(modes[(modes.indexOf(selectedMode)+1)%modes.length])
    return
   }
   if(mode==='menu'&&!dialog&&(k==='ArrowLeft'||k==='ArrowRight')){
@@ -1057,7 +1115,7 @@ function frame(now){
   // Keep the simulation timestamp current even when the paused image is static.
   // Only the lyric preview needs continuous updates while a dialog is open.
   if(lastPauseDraw){
-   if(dialog!=='lyrics'||now-lastPauseDraw<100)return
+   if(dialog!=='lyrics'||now-lastPauseDraw<33)return
    frameDt=(now-lastPauseDraw)*.001
   }
   lastPauseDraw=now
@@ -1082,12 +1140,20 @@ function frame(now){
   while(accumulator>=1/120){
    race.step(1/120,keys,event)
    accumulator-=1/120
+   if(chase){
+    chase.step(race,1/120)
+    if(chase.result)break
+   }
   }
   const paid=race.crashed?0:trails.update(race)
   if(paid){
    wallet.earn(paid)
    $('runCoins').textContent=trails.earned
    replay($('runCoins'),'bump')
+  }
+  if(chase?.result){
+   record();held.clear();mode='over';dialog='over'
+   engine.stop();engine.event(chase.result==='Escaped'?'escape':'capture');menuUI()
   }
   if(versus&&race.finished&&!versus.mine){
    versus.mine=race.finished;race.ghost=Infinity
@@ -1096,10 +1162,11 @@ function frame(now){
    versus.resultAt=wall+1800
   }
   if(!prevBoost&&race.boost)engine.event('boost')
-  engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value)
+  engine.update(mode==='drive',race,keys.gas,env.rain.value,env.tunnel.value,chase)
   driveUI()
  }
- let step=running?dt:0
+ if(chase?.result)wreckTime+=dt
+ let step=running&&!chase?.result?dt:0
  if(mode==='wreck'&&versus){
   // No slow motion online: the shared clock keeps running. Back on the road after a short pause.
   wreckTime+=step=dt
@@ -1118,7 +1185,7 @@ function frame(now){
    mode='over';dialog='over';menuUI();engine.event('finish')
   }
  }
- else if(mode==='over'){
+ else if(mode==='over'&&race.crashed){
   // Keep the world alive behind the results: cars settle and drift off while the camera circles.
   step=dt;wreckTime+=dt
   for(let remaining=dt;remaining>0;remaining-=1/120)race.wreck(Math.min(remaining,1/120),(type,a,b,c)=>{if(type==='bump')impact(c)})
@@ -1157,8 +1224,8 @@ function frame(now){
  reflection.update(camera,race.distance,config.reflections)
  // The streaks radiate from the road ahead, so they wait until the start camera has swung behind the car.
  const ahead=clamp(intro/introDuration)**3
- const speed=config.blur?ahead*clamp((race.v-22)/80)**1.23:0
- post.draw(scene,camera,speed,ahead*boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur&&dialog!=='lyrics')
+ const speed=config.blur&&!chase?.result?ahead*clamp((race.v-22)/80)**1.23:0
+ post.draw(scene,camera,speed,chase?.result?0:ahead*boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur&&dialog!=='lyrics')
 }
 applyCar();buildGarage();bindKeys();resize();soundIcon();home()
 post.warm(scene,camera)

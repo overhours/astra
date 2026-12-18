@@ -37,8 +37,17 @@ test('invalid saves, malformed credits and invalid purchases cannot cause debt',
  for(const n of [0,-1,.1,null,'2',NaN,Infinity])assert.equal(wallet.earn(n),0)
  wallet.earn(250)
  for(const key of ['toString','__proto__','other'])assert.equal(wallet.buy(1,key),false)
- for(const id of [3,'0',-1,NaN])assert.equal(wallet.buy(id,'speed'),false)
+ for(const id of [fleet.length,'0',-1,NaN])assert.equal(wallet.buy(id,'speed'),false)
  assert.equal(wallet.balance,250)
+})
+
+test('retired vehicle upgrades are refunded once without changing car parts',()=>{
+ const reload=profile({balance:11,levels:[{speed:2},{},{},{speed:2,brakes:1,nitro:99}]})
+ for(let i=0;i<2;i++){
+  const wallet=reload()
+  assert.equal(wallet.balance,11+20+40+15)
+  assert.equal(wallet.level(0,'speed'),2)
+ }
 })
 
 function drive(id,spec,seconds,keys,v=0,drift=false){

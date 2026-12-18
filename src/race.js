@@ -77,7 +77,7 @@ export class Race{
   if(!c)return
   const style=types[type]
   const cruise=style.speed+this.random()*6-lane*.91
-  Object.assign(c,{active:true,lane,target:lane,x:lane*LANE,z,type,...style,
+  Object.assign(c,{active:true,police:false,lane,target:lane,x:lane*LANE,z,type,...style,
    color:colours[Math.floor(this.random()*colours.length)],speed:cruise,desired:cruise,cruise,
    cooldown:.89+this.random()*2.1,change:0,duration:0,intent:0,indicator:0,signalAt:0,turn:0,
    driftGap:Infinity,closest:99,passed:false,sounded:false,braking:false,wx:0,bumped:0})
@@ -117,8 +117,10 @@ export class Race{
    speed=Math.min(speed,Math.max(0,o.speed+(gap-10)*.61))
   }
   if(!c.duration&&!c.intent&&c.cooldown<=0&&c.z< -49&&c.z> -221){
-   const dir=this.random()>.5?1:-1
-   if(speed<c.cruise-1||this.random()<this.difficulty.merge)for(const d of [dir,-dir]){
+   // Patrols try to cover the driver's lane, with the same signalling,
+   // closing-speed checks and abort rules as every other lane change.
+   const dir=c.police?Math.sign(Math.round(this.x/LANE)-c.lane):this.random()>.5?1:-1
+   if(c.police?dir!==0:speed<c.cruise-1||this.random()<this.difficulty.merge)for(const d of c.police?[dir]:[dir,-dir]){
     if(!this.safe(c,c.lane+d))continue
     c.target=c.lane+d;c.intent=this.difficulty.warning
     c.indicator=d;c.signalAt=this.elapsed;break
@@ -265,7 +267,7 @@ export class Race{
     if(!c){
      c=this.traffic.find(c=>!c.active)
      if(!c)continue
-     Object.assign(c,{active:true,id,lane:lane.lane,target:lane.lane,x:lane.lane*LANE,type:car.type,...types[car.type],
+     Object.assign(c,{active:true,police:false,id,lane:lane.lane,target:lane.lane,x:lane.lane*LANE,type:car.type,...types[car.type],
       color:car.color,speed:lane.speed,turn:0,indicator:0,braking:false,wx:0,bumped:0,duration:0,passed:false,sounded:false,closest:99})
     }
     c.z=d-car.o-shift

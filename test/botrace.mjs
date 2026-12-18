@@ -2,6 +2,7 @@
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {RELAY_URL} from '../src/versus.js'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
  const ctx=await browser.newContext({viewport:{width:960,height:540}})
@@ -12,7 +13,16 @@ try{
  await page.goto(pathToFileURL('.test/preview.html').href)
  await page.waitForTimeout(800)
  await page.click('#versusOpen')
- assert.ok(await page.isDisabled('#hostRace'),'Friend races wait for the server address')
+ // Exercise the menu without opening a socket or changing the deployed URL.
+ const checkFriendButtons=async enabled=>{
+  for(const id of ['hostRace','joinRace'])assert.equal(await page.isEnabled('#'+id),enabled,id+' should follow relay configuration')
+ }
+ await checkFriendButtons(!RELAY_URL.includes('YOUR-ACCOUNT'))
+ for(const [address,enabled] of [['wss://YOUR-ACCOUNT.invalid',false],['ws://127.0.0.1:8787',true]]){
+  await page.goto(pathToFileURL('.test/preview.html').href+'?relay='+encodeURIComponent(address))
+  await page.click('#versusOpen')
+  await checkFriendButtons(enabled)
+ }
  await page.click('[data-bot=hard]')
  await page.click('#botRace')
  await page.waitForFunction(()=>document.getElementById('overlay').hidden&&!document.getElementById('hud').hidden)

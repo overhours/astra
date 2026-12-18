@@ -9,6 +9,10 @@ try{
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('console',m=>{if(['error','warning'].includes(m.type()))errors.push(m.text())})
  await page.addInitScript(()=>{
+  if(!localStorage.getItem('astra.mode')){
+   localStorage.setItem('astra.mode',JSON.stringify('world'))
+   localStorage.setItem('astra.car','3')
+  }
   let timestamp=0,queue=[]
   window.requestAnimationFrame=fn=>queue.push(fn)
   window.tick=n=>{for(let i=0;i<n;i++){
@@ -21,6 +25,9 @@ try{
  const k=page.keyboard
  await page.goto(pathToFileURL('.test/preview.html').href)
  await frames(2)
+ assert.equal(await page.getAttribute('[data-mode=highway]','aria-pressed'),'true')
+ assert.equal(await page.textContent('#rideName'),'Vesper R')
+ assert.equal(await page.evaluate(()=>localStorage.getItem('astra.car')),'0')
  await page.click('[data-mode=drift]')
  await page.waitForTimeout(850);await shot('driftMenu')
  await page.click('#controls')
@@ -61,7 +68,11 @@ try{
  await page.reload();await frames(2)
  assert.ok(+await page.textContent('#record b')>0)
  await k.press('m')
- assert.equal(+await page.textContent('#record b'),0)
+ assert.equal(await page.getAttribute('[data-mode=pursuit]','aria-pressed'),'true')
+ await k.press('m')
+ assert.equal(await page.getAttribute('[data-mode=highway]','aria-pressed'),'true')
+ assert.ok(await page.isVisible('#record'))
+ assert.equal(await page.textContent('#record b'),'000000')
  assert.deepEqual(errors,[])
  console.log('Drift input, transfer, chain, crash, reset and separate records passed')
 }finally{await browser.close()}

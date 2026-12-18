@@ -239,7 +239,53 @@ function distantCar(type){
  occlusion(g,w*1.69,l*1.34)
  return pack(g)
 }
+// Share the saloon body, signal lights and collision footprint. Only build
+// the police trim and its lighting when a pursuit first comes into view.
+function patrolKit(scene){
+ const g=new T.Group(),red=basic(0xff1437),blue=basic(0x136aff)
+ const badge=basic(0xffffff,{map:canvasMap(512,128,c=>{
+  c.fillStyle='#e6e8ef';c.fillRect(0,0,512,128)
+  c.fillStyle='#10162a';c.font='italic 900 108px Arial';c.textAlign='center'
+  c.fillText('POLICE',256,101)
+  c.fillStyle='#154488';c.fillRect(0,117,512,11)
+ })})
+ box(g,trim,1.35,.055,.265,0,1.568,.11,.026)
+ mesh(g,new T.PlaneGeometry(.83,.207),badge,0,.737,2.422)
+ for(const s of [-1,1]){
+  const lamp=s<0?red:blue
+  box(g,lamp,.598,.114,.248,s*.333,1.641,.11,.029)
+  box(g,lamp,.345,.08,.066,s*.382,1.037,1.616)
+  box(g,lamp,.24,.051,.08,s*.165,.694,-2.39)
+  box(g,trim,.053,.49,.077,s*.438,.505,-2.448,.015)
+  mesh(g,new T.PlaneGeometry(1.803,.45),badge,s*.96,.565,-.05).rotation.y=s*pi/2
+  rod(g,trim,[s*.524,.936,1.912],[s*.53,1.517,2.05],.012,.005)
+ }
+ box(g,trim,1.074,.064,.055,0,.63,-2.47)
+ const glow=canvasMap(128,128,c=>{
+  const gradient=c.createRadialGradient(64,64,0,64,64,64)
+  gradient.addColorStop(0,'#fff');gradient.addColorStop(.26,'#ffffff58');gradient.addColorStop(1,'#fff0')
+  c.fillStyle=gradient;c.fillRect(0,0,128,128)
+ })
+ const halos=[red,blue].map((lamp,i)=>{
+  const mat=basic(0xffffff,{map:glow,blending:T.AdditiveBlending,transparent:true,depthWrite:false})
+  const x=i?1:-1
+  mesh(g,new T.PlaneGeometry(2.9,1.44),mat,x*.42,1.65,.26)
+  mesh(g,new T.PlaneGeometry(3.6,8),mat,x*.98,.027,1.7).rotation.x=-pi/2
+  return mat
+ })
+ const pool=batch(scene,pack(g),32)
+ pool.list.forEach(o=>bendObject(o))
+ return {pool,flash(time){
+  const phase=Math.floor(time*4)%2
+  for(const [i,m] of [red,blue].entries()){
+   const on=phase===i
+   m.color.set(i?0x1264ff:0xff1035).multiplyScalar(on?11:.45)
+   halos[i].color.copy(m.color).multiplyScalar(.19)
+  }
+ }}
+}
 export function traffic(scene){
+ let patrol
  const groups=types.map((_,i)=>batch(scene,i===3?truck():trafficCar(i),32,true))
  const distant=[0,1,2].map(i=>batch(scene,distantCar(i),32))
  const signals=new T.Group()
@@ -256,6 +302,10 @@ export function traffic(scene){
    const m=transform(c.x,0,c.z,1,c.turn)
    const pool=c.type<3&&c.z< -85?distant:groups
    pool[c.type].add(m,tint.set(c.color),body)
+   if(c.police){
+    patrol??=patrolKit(scene)
+    patrol.pool.add(m)
+   }
    if(!c.indicator&&!c.braking)continue
    const sc=Math.sin(c.turn),cc=Math.cos(c.turn)
    const truck=c.type===3,offset=c.l*.5+(truck?-.045:.083),y=truck?.75:profiles[c.type].h-.18
@@ -277,6 +327,7 @@ export function traffic(scene){
   }
   for(let b of groups)b.flush()
   for(let b of distant)b.flush()
+  if(patrol){patrol.flash(time);patrol.pool.flush()}
   blink.flush();brake.flush()
  }
 }

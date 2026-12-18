@@ -16,6 +16,10 @@
   <div id="runWallet"><i class="token" aria-hidden="true"></i><b id="runCoins">0</b></div>
   <div id="streak" hidden><span id="chainTime"></span><i></i></div>
  </div>
+ <div id="pursuitHud" hidden>
+  <div><span id="heat"></span><strong id="lead"></strong></div>
+  <i><b id="leadBar"></b></i><small id="escapeGoal"></small>
+ </div>
  <div id="points" hidden></div>
  <div id="location">
   <span id="route"></span><div><strong id="district"></strong><small id="avenue"></small></div>
@@ -54,6 +58,7 @@
 <div id="modes" role="group" aria-label="Game mode">
  <button data-mode="highway"><svg viewBox="0 0 28 22"><path d="M3 21 9 1m16 20L19 1M14 1v4m0 3v5m0 3v6"/></svg><span>Endless Highway<small>Chain near misses</small></span></button>
  <button data-mode="drift"><svg viewBox="0 0 28 22"><path d="M3 21C3 13 20 13 20 7q0-4-7-6m-1 20c0-6 15-8 15-13q0-4-6-7M2 15l5-4M1 10l4-3"/></svg><span>Drift Mode<small>Slide past traffic</small></span></button>
+ <button data-mode="pursuit"><svg viewBox="0 0 28 24"><path d="M3 21h22M6 18l2-10q6-4 12 0l2 10ZM14 0v3M3 4l3 2m19-2-3 2M11 14l.7-4"/></svg><span>Police Pursuit<small>Lose the patrol</small></span></button>
 </div>
 </div>
 <div id="difficulty" role="group" aria-label="Race difficulty">

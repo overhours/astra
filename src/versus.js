@@ -4,7 +4,7 @@
 import {fleet,restoreBuilds} from './catalogue.js'
 
 // Replace with your own relay after `npm run deploy` in server/. ?relay=… overrides it for testing.
-export const RELAY_URL='wss://astra-race.YOUR-ACCOUNT.workers.dev'
+export const RELAY_URL='wss://astra-race.overhours-astra.workers.dev'
 export function relayUrl(){
  const q=new URLSearchParams(location.search).get('relay')
  return (q||RELAY_URL).replace(/\/$/,'')

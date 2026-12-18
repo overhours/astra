@@ -40,6 +40,18 @@ export function createEconomy(read,save){
  })))
  // Save the debit and the purchased part in a single local storage operation.
  const commit=()=>save('economy',{balance,levels})
+ // The retired fourth vehicle used these same tier prices. Commit the
+ // refund and the shorter garage together so a reload cannot pay twice.
+ if(fleet.length===3&&Array.isArray(data?.levels)&&data.levels.length===4){
+  const retired=data.levels[3]
+  for(const {key,cost} of upgrades){
+   const count=retired?.[key]
+   if(Number.isInteger(count)&&count>0&&count<=MAX_LEVEL){
+    for(let i=0;i<count;i++)balance=Math.min(Number.MAX_SAFE_INTEGER,balance+cost*tiers[i])
+   }
+  }
+  commit()
+ }
  const level=(id,key)=>validCar(id)&&parts.has(key)?levels[id][key]:0
  function price(id,key){
   if(!validCar(id)||!parts.has(key))return null
