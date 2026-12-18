@@ -34,6 +34,16 @@ Distance earns points. An ordinary overtake adds 100 points. To earn a near miss
 
 Nitro regenerates while you drive. Passes restore extra nitro, with a larger refill for near misses. A collision ends your run. Press **R** during the impact to start another run immediately.
 
+## Coins and upgrades
+
+Gold coins lie on the road in trails of five. Each coin is worth 1, or 2 if you collect it while drifting, and picking up a whole trail adds a bonus. Coins are banked the moment you touch them, so you keep them when you crash.
+
+Press **U** or click the coin counter on the main menu or in the garage to open the upgrade shop. Each car has five levels of Transmission (+12 km/h top speed), Engine (+4% power), Brakes (+5%), Tyres (+3% grip) and Nitro tank (+6%). Prices rise with each level. Parts stay on the car you bought them for and work in both modes; the garage's top speed and 0–100 time include them.
+
+| Action | Keyboard |
+| --- | --- |
+| Open the upgrade shop | U |
+
 ## Settings
 
 The gear icon opens the settings: graphics quality, time of day (golden hour, high noon, blue hour or midnight), weather (clear, after rain or rain), camera, camera shake, motion blur, audio and volume. Try **Performance** on slower GPUs. The game pauses when its window loses focus. The browser stores your best score, settings and car builds locally when storage is available.
