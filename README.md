@@ -1,5 +1,7 @@
 # ASTRA
 
+[Official site](https://overhours.github.io/astra/) · [Play in a desktop browser](https://overhours.github.io/astra/play/) · [Download for Windows](https://github.com/overhours/astra/releases/latest/download/ASTRA.exe)
+
 On Windows, open **ASTRA.exe** to play in the Rust desktop app with WebView2. Press F11 or Alt+Enter to toggle fullscreen.
 
 Open **index.html** in a desktop browser with WebGL 2 and hardware acceleration. The single file includes the game, Three.js, the Barlow fonts and third-party notices. You can copy it to another computer and play offline without installing anything.
@@ -59,3 +61,9 @@ With Node.js 22 and npm installed, use the following commands in the project fol
 | `node test/inspect.mjs play` | Capture the menu, race and nitro views |
 
 Browser tests save local screenshots under `.test/`. The scenery test loads an instrumented copy in memory to inspect distant sections of highway. The shipped game contains no test controls.
+
+## Website
+
+GitHub Pages serves `docs/` from main. The site uses relative paths so the project URL works under `/astra/`. Copy the released `index.html` to `docs/play/index.html` when updating the playable version. The Windows link follows the latest GitHub release.
+
+Run `node test/site.mjs` for local checks or `node test/site.mjs https://overhours.github.io/astra/` for the live site. Run `node test/capture.mjs` with Chrome and FFmpeg to refresh media from the matching game source. It captures the game renderer with a fixed frame clock, tracking views for the homepage, and gameplay cameras for the mode previews. Pass one or more shot names to refresh only those assets.
