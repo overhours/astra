@@ -855,8 +855,10 @@ function frame(now){
  fx.update(step,race.v,camera,env.night.value)
  lyricsFrame()
  reflection.update(camera,race.distance,config.reflections)
- const speed=config.blur?clamp((race.v-22)/80)**1.23:0
- post.draw(scene,camera,speed,boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur)
+ // The streaks radiate from the road ahead, so they wait until the start camera has swung behind the car.
+ const ahead=view===2?1:clamp(intro/1.9)**3
+ const speed=config.blur?ahead*clamp((race.v-22)/80)**1.23:0
+ post.draw(scene,camera,speed,ahead*boostLevel,race.crashed?clamp(1-wreckTime*1.657):0,clock,config.blur)
 }
 applyCar();buildGarage();bindKeys();resize();soundIcon();home()
 post.warm(scene,camera)
