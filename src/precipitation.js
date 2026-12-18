@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {randomSeed,canvasMap,clamp} from './geometry.js'
 import {env,envSource} from './weather.js'
-import {pathSource} from './route.js'
+import {pathUniforms,pathSource} from './route.js'
 
 // A fixed-volume particle field is sampled in travelling road coordinates.
 // The camera can be rotated or paused without destroying continuity.
